@@ -32,8 +32,8 @@ h1,h2,h3,.num{font-family:Rubik,system-ui,sans-serif}
 .stat.r b{color:#ff8a8e}.stat.g b{color:#9cc3ff}
 main{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px}
 h2{font-size:22px;margin:0 0 12px}
-.entry{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:end}
-.entry .wide{grid-column:1/3}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);align-items:end}
+.entry .wide{grid-column:1/3}.entry .full{grid-column:1/-1}
 label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
 button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
@@ -83,7 +83,7 @@ dialog form{display:grid;gap:12px}
 dialog .bt{display:flex;gap:8px;justify-content:flex-end}
 .st{font-size:13px;opacity:.85}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.entry .wide{grid-column:1/-1}.entry .go{grid-column:1/-1}.row{grid-template-columns:3.6em minmax(0,1fr) auto}.row .x{grid-column:3}.day h2{flex-basis:100%}.toast{width:calc(100vw - 24px);justify-content:space-between}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.entry .wide{grid-column:1/-1}.entry label:has(#eT){grid-column:1/-1}.row{grid-template-columns:3.6em minmax(0,1fr) auto}.row .x{grid-column:3}.day h2{flex-basis:100%}.toast{width:calc(100vw - 24px);justify-content:space-between}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -106,14 +106,15 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
   <section>
     <h2>Qor dhaqdhaqaaq cusub</h2>
     <form class="entry" id="ef" autocomplete="off">
-      <label>Macmiil<input id="eN" list="names" required placeholder="Magaca macmiilka"></label>
-      <label>Qadarka<input id="eA" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></label>
+      <label class="wide">Macmiil<input id="eN" list="names" required placeholder="Magaca macmiilka"></label>
       <div class="seg" role="group" aria-label="Nooca">
         <button type="button" class="d" id="tD" aria-pressed="true">Deyn</button>
         <button type="button" class="p" id="tP" aria-pressed="false">Bixin</button>
       </div>
-      <label class="wide">Faahfaahin (ikhtiyaari)<input id="eT" placeholder="tusaale: 2 kg sonkor, 1 sanduuq caano"></label>
-      <button class="go" type="submit">Ku dar</button>
+      <label>Alaabta<input id="eT" placeholder="tusaale: 2 kg sonkor"></label>
+      <label>Lacagta<input id="eA" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></label>
+      <label>Taariikhda<input id="eD" type="date" required></label>
+      <button class="go full" type="submit">Ku dar</button>
     </form>
     <datalist id="names"></datalist>
 
@@ -125,7 +126,6 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
     </div>
     <div class="page" id="log"></div>
     <div class="tot" id="dTot"></div>
-    <div class="note" id="sampleNote" hidden>Xogtani waa tusaale. <button type="button" id="clrSample">Tirtir xogta tusaalaha</button></div>
   </section>
 
   <aside>
@@ -159,7 +159,7 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
 
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undo">Ka noqo</button></div>
 
-<script type="application/json" id="data">{"cur":"$","sample":true,"c":[],"t":[]}</script>
+<script type="application/json" id="data">{"cur":"$","c":[],"t":[]}</script>
 <script>
 {
 const SRC = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
@@ -175,21 +175,12 @@ const parseK = k => { const [y,m,d] = k.split('-').map(Number); return new Date(
 
 let S;
 try { S = JSON.parse($('data').textContent); } catch(e) { S = {cur:'$',sample:false,c:[],t:[]}; }
-const LS = 'buugga-deynta-v1';
+const LS = 'buugga-deynta-v2';
 let local = null, pending = false;
 try { local = JSON.parse(localStorage.getItem(LS) || 'null'); } catch(e) {}
 if (local && local.saved > (S.saved || 0)) { S = local; pending = true; }
 
-if (S.sample && !S.c.length) {
-  const now = Date.now(), H = 3600e3, D = 24*H;
-  const cs = [['Faadumo Cali','61 555 0101',300],['Axmed Yuusuf','61 555 0142',0],['Hodan Maxamed','61 555 0177',150],['Cabdiraxmaan Nuur','',100]];
-  S.c = cs.map(([n,p,l]) => ({id:uid(),n,p,l}));
-  const add = (i,ty,a,x,ago) => S.t.push({id:uid(),c:S.c[i].id,ty,a,x,ts:now-ago});
-  add(0,'d',45,'Bariis 10 kg, saliid',2*D+3*H); add(1,'d',18.5,'Caano, sonkor',2*D+H);
-  add(2,'d',62,'Baasto, shaah, burcad',D+5*H); add(0,'p',20,'Lacag caddaan',D+2*H);
-  add(3,'d',120,'Gaas iyo dhuxul',D+H); add(1,'d',9,'Rooti',4*H);
-  add(2,'p',30,'EVC Plus',3*H); add(0,'d',15.75,'Khudaar',2*H); add(3,'d',12,'Saabuun',H);
-}
+if (S.sample) { S.c = []; S.t = []; delete S.sample; }
 
 let ty = 'd', day = dk(Date.now()), sel = null, undoFn = null, art = null, dirty = 0, saving = false;
 const cur = () => S.cur || '$';
@@ -240,16 +231,16 @@ function render(){
   $('sT').textContent = money(bals.reduce((s,b) => s + Math.max(b,0), 0));
   $('sC').textContent = bals.filter(b => b > 0.004).length;
   $('cur').value = cur();
-  $('sampleNote').hidden = !S.sample;
   $('names').innerHTML = S.c.map(c => `<option value="${esc(c.n)}">`).join('');
 
-  $('dI').value = day;
+  $('dI').value = day; $('dI').max = today; $('eD').max = today;
+  if (!$('eD').value) $('eD').value = day;
   $('dT').textContent = day===today ? 'Maanta' : nice(day);
   $('dNext').disabled = day >= today;
   const rows = S.t.filter(t => dk(t.ts)===day).sort((a,b) => b.ts-a.ts);
   $('log').innerHTML = rows.length ? rows.map(t => `<div class="row">
     <time>${hm(t.ts)}</time>
-    <div><button class="who" data-c="${esc(t.c)}">${esc(cName(t.c))}</button><small>${t.ty==='d'?'Deyn':'Bixin'}${t.x ? ' · '+esc(t.x) : ''}</small></div>
+    <div><button class="who" data-c="${esc(t.c)}">${esc(cName(t.c))}</button><small>${t.ty==='d'?(t.x ? esc(t.x) : 'Deyn'):'Bixin'+(t.x ? ' · '+esc(t.x) : '')}</small></div>
     <div class="amt ${t.ty}">${t.ty==='d'?'+':'−'}${esc(money(t.a))}</div>
     <button class="x" data-del="${esc(t.id)}" aria-label="Tirtir">Tirtir</button></div>`).join('')
     : `<div class="empty">Wax dhaqdhaqaaq ah lagama diiwaangelin ${day===today?'maanta':'maalintan'}.</div>`;
@@ -279,8 +270,8 @@ function render(){
         <button type="button" id="rmC">Tirtir macmiilka</button>
         <button type="button" id="clD">Xir</button>
       </div>
-      <div class="hist">${h.length ? h.map(t => `<div class="row"><time>${esc(nice(dk(t.ts)).replace(/ \d{4}$/,''))}</time>
-        <div>${t.ty==='d'?'Deyn':'Bixin'}<small>${esc(t.x||'')}</small></div>
+      <div class="hist">${h.length ? h.map(t => `<div class="row"><time>${esc(nice(dk(t.ts)))}</time>
+        <div>${t.ty==='d'?(t.x ? esc(t.x) : 'Deyn'):'Bixin'}<small>${t.ty==='d'?'Deyn':esc(t.x||'')}</small></div>
         <div class="amt ${t.ty}">${t.ty==='d'?'+':'−'}${esc(money(t.a))}</div></div>`).join('') : '<div class="empty">Wax dhaqdhaqaaq ah ma jiro.</div>'}</div>`;
   }
 }
@@ -298,15 +289,18 @@ $('ef').onsubmit = e => {
   e.preventDefault();
   const a = Math.round(parseFloat($('eA').value)*100)/100, n = $('eN').value.trim();
   if (!n || !(a > 0)) return;
-  const c = findOrMake(n);
-  const today = dk(Date.now());
+  const today = dk(Date.now()), ed = $('eD').value || today;
+  if (ed > today) { $('eD').setCustomValidity('Taariikh mustaqbal ah lama oggola'); $('eD').reportValidity(); return; }
   let ts = Date.now();
-  if (day !== today) { const d = parseK(day); d.setHours(12,0,0,0); ts = d.getTime(); }
+  if (ed !== today) { const d = parseK(ed); d.setHours(12,0,0,0); ts = d.getTime(); }
+  day = ed;
+  const c = findOrMake(n);
   const t = {id:uid(), c:c.id, ty, a, x:$('eT').value.trim(), ts};
   S.t.push(t); sel = c.id; save(); render();
   toast(`${ty==='d'?'Deyn':'Bixin'} ${money(a)} · ${c.n}`, () => { S.t = S.t.filter(x => x.id!==t.id); save(); render(); });
   $('eA').value = ''; $('eT').value = ''; $('eN').focus();
 };
+$('eD').oninput = () => $('eD').setCustomValidity('');
 $('log').onclick = e => {
   const w = e.target.closest('[data-c]'); if (w) { sel = w.dataset.c; render(); $('det').scrollIntoView({block:'nearest'}); return; }
   const d = e.target.closest('[data-del]'); if (!d) return;
@@ -314,9 +308,9 @@ $('log').onclick = e => {
   const [t] = S.t.splice(i,1); save(); render();
   toast('Dhaqdhaqaaqa waa la tirtiray', () => { S.t.push(t); save(); render(); });
 };
-const shift = n => { const d = parseK(day); d.setDate(d.getDate()+n); const k = dk(d.getTime()); if (k <= dk(Date.now())) { day = k; render(); } };
+const shift = n => { const d = parseK(day); d.setDate(d.getDate()+n); const k = dk(d.getTime()); if (k <= dk(Date.now())) { day = k; $('eD').value = k; render(); } };
 $('dPrev').onclick = () => shift(-1); $('dNext').onclick = () => shift(1);
-$('dI').onchange = () => { if ($('dI').value) { day = $('dI').value > dk(Date.now()) ? dk(Date.now()) : $('dI').value; render(); } };
+$('dI').onchange = () => { if ($('dI').value) { day = $('dI').value > dk(Date.now()) ? dk(Date.now()) : $('dI').value; $('eD').value = day; render(); } };
 $('q').oninput = render; $('srt').onchange = render;
 $('cl').onclick = e => { const li = e.target.closest('li[data-c]'); if (li) { sel = li.dataset.c===sel ? null : li.dataset.c; render(); } };
 $('cl').onkeydown = e => { if (e.key==='Enter') $('cl').onclick(e); };
@@ -360,17 +354,12 @@ $('det').onclick = e => {
     toast(`${c.n} iyo ${ts.length} dhaqdhaqaaq waa la tirtiray`, () => { S.c.splice(ci,0,c); S.t.push(...ts); sel = c.id; save(); render(); });
   }
 };
-$('clrSample').onclick = () => {
-  const old = {c:S.c, t:S.t};
-  S.c = []; S.t = []; S.sample = false; sel = null; save(); render();
-  toast('Xogta tusaalaha waa la tirtiray', () => { S.c = old.c; S.t = old.t; S.sample = true; save(); render(); });
-};
 $('undo').onclick = () => { if (undoFn) { const f = undoFn; undoFn = null; f(); $('toast').classList.remove('on'); } };
 
 function csv(){
   const q = v => '"' + String(v).replace(/"/g,'""') + '"';
-  const lines = [['Taariikh','Saac','Macmiil','Nooc','Qadar','Lacag','Faahfaahin'].join(',')];
-  for (const t of [...S.t].sort((a,b) => a.ts-b.ts)) lines.push([dk(t.ts), hm(t.ts), q(cName(t.c)), t.ty==='d'?'Deyn':'Bixin', t.a, cur(), q(t.x||'')].join(','));
+  const lines = [['Taariikh','Saac','Macmiil','Nooc','Alaab','Lacag','Lacagta nooca'].join(',')];
+  for (const t of [...S.t].sort((a,b) => a.ts-b.ts)) lines.push([dk(t.ts), hm(t.ts), q(cName(t.c)), t.ty==='d'?'Deyn':'Bixin', q(t.x||''), t.a, cur()].join(','));
   lines.push(''); lines.push('Macmiil,Deynta taagan');
   for (const c of S.c) lines.push(q(c.n) + ',' + bal(c.id).toFixed(2));
   return lines.join('\n');
@@ -387,7 +376,7 @@ $('csv').onclick = async () => {
 render();
 status('Lagu keydiyay qalabkan');
 if (window.claude && claude.use) claude.use('artifact').then(a => { art = a; if (a) { status('Diyaar'); if (pending) save(); } else status('Lagu keydiyay qalabkan oo keliya'); }).catch(() => {});
-setInterval(() => { const k = dk(Date.now()); if (render.k && render.k !== k && day === render.k) { day = k; } render.k = k; render(); }, 60000);
+setInterval(() => { const k = dk(Date.now()); if (render.k && render.k !== k) { if (day === render.k) day = k; if ($('eD').value === render.k) $('eD').value = k; } render.k = k; render(); }, 60000);
 render.k = dk(Date.now());
 }
 </script>
