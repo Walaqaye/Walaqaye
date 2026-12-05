@@ -82,8 +82,25 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog form{display:grid;gap:12px}
 dialog .bt{display:flex;gap:8px;justify-content:flex-end}
 .st{font-size:13px;opacity:.85}
+#inv{width:min(680px,calc(100vw - 16px));padding:0;max-height:calc(100dvh - 16px)}
+.paper{padding:22px;background:#fff;color:#111827}
+.paper .ph{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;background:#12305a;color:#fff;margin:-22px -22px 16px;padding:18px 22px}
+.paper .ph b{font:700 24px Rubik,sans-serif;display:block}
+.paper .ph div:last-child{text-align:right;font-size:14px}
+.paper table{width:100%;border-collapse:collapse;font-size:14px}
+.paper th{text-align:left;font-weight:700;border-bottom:2px solid #12305a;padding:6px 4px}
+.paper td{border-bottom:1px solid #e3e7ee;padding:6px 4px;vertical-align:top}
+.paper .n{text-align:right;white-space:nowrap}
+.paper .due{display:flex;justify-content:space-between;gap:10px;margin-top:12px;padding:12px 14px;background:#fdecec;border-radius:10px;font:600 20px Rubik,sans-serif;color:#c8262f}
+.paper .sm{font-size:13px;color:#5b6475}
+.ibar{display:grid;gap:10px;padding:16px 22px 20px;border-top:1px solid var(--line)}
+.ibar .bt{display:flex;flex-wrap:wrap;gap:8px}
+.ibar .bt>*{flex:1 1 150px}
+a.wa{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:#1a8f4c;color:#fff;font-weight:700;text-decoration:none;padding:0 16px}
+.ibar .sm{font-size:13px;color:var(--mute);margin:0}
 @media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.entry .wide{grid-column:1/-1}.entry label:has(#eT){grid-column:1/-1}.row{grid-template-columns:3.6em minmax(0,1fr) auto}.row .x{grid-column:3}.day h2{flex-basis:100%}.toast{width:calc(100vw - 24px);justify-content:space-between}}
+@media(max-width:600px){.paper{padding:14px}.paper .ph{margin:-14px -14px 14px;padding:14px}.paper table{font-size:12.5px}.paper th,.paper td{padding:5px 3px}.paper .due{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 </style>
 </head>
@@ -156,6 +173,22 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
   <label>Xadka deynta (0 = xad la'aan)<input id="cL" type="number" min="0" step="1" value="0"></label>
   <div class="bt"><button type="button" id="dlgX">Jooji</button><button class="go" type="submit">Keydi</button></div>
 </form></dialog>
+
+<dialog id="inv">
+  <div class="paper" id="invDoc"></div>
+  <div class="ibar">
+    <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px">
+      <label>WhatsApp-ka macmiilka<input id="iP" inputmode="tel" placeholder="61 xxx xxxx"></label>
+      <label>Telefoonka dukaanka<input id="iS" inputmode="tel" placeholder="ikhtiyaari"></label>
+    </div>
+    <div class="bt">
+      <button type="button" class="go" id="iPdf">Soo deji PDF</button>
+      <a class="wa" id="iWa" target="_blank" rel="noopener" href="https://wa.me/">U dir WhatsApp</a>
+      <button type="button" id="iX">Xir</button>
+    </div>
+    <p class="sm" id="iMsg">WhatsApp wuxuu furayaa fariin qoraal ah oo biilka ku jiro. PDF-ka: marka hore soo deji, kadib WhatsApp-ka ku lifaaq (badhanka lifaaqa). Taleefanka, "Soo deji PDF" wuxuu inta badan furaa liiska wadaagga oo WhatsApp toos ayaad ugu diri kartaa.</p>
+  </div>
+</dialog>
 
 <div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undo">Ka noqo</button></div>
 
@@ -264,6 +297,7 @@ function render(){
       <div style="color:var(--mute);font-size:14px">${c.p ? 'Tel: '+esc(c.p)+' · ' : ''}${c.l ? 'Xadka: '+esc(money(c.l)) : 'Xad la\'aan'}</div>
       <div class="bal amt ${b>0.004?'d':'p'}" style="text-align:left">${esc(money(b))}</div>
       <div class="acts">
+        <button type="button" class="go" id="bill">Biil / PDF</button>
         <button type="button" id="pay" ${b>0.004?'':'disabled'}>Bixi dhammaan</button>
         <button type="button" id="newE">Qor dhaqdhaqaaq</button>
         <button type="button" id="edC">Wax ka beddel</button>
@@ -298,7 +332,8 @@ $('ef').onsubmit = e => {
   const t = {id:uid(), c:c.id, ty, a, x:$('eT').value.trim(), ts};
   S.t.push(t); sel = c.id; save(); render();
   toast(`${ty==='d'?'Deyn':'Bixin'} ${money(a)} · ${c.n}`, () => { S.t = S.t.filter(x => x.id!==t.id); save(); render(); });
-  $('eA').value = ''; $('eT').value = ''; $('eN').focus();
+  if (ty==='d') openInv(c);
+  $('eA').value = ''; $('eT').value = ''; $('eD').value = today; $('eN').focus();
 };
 $('eD').oninput = () => $('eD').setCustomValidity('');
 $('log').onclick = e => {
@@ -343,6 +378,7 @@ $('det').onclick = e => {
   if (id==='clD') { sel = null; render(); }
   else if (id==='edC') openDlg(c);
   else if (id==='newE') { $('eN').value = c.n; $('eA').focus(); $('ef').scrollIntoView({block:'center'}); }
+  else if (id==='bill') openInv(c);
   else if (id==='pay') {
     const b = bal(c.id); if (b <= 0) return;
     const t = {id:uid(), c:c.id, ty:'p', a:Math.round(b*100)/100, x:'Bixin dhammaystiran', ts:Date.now()};
@@ -355,6 +391,118 @@ $('det').onclick = e => {
   }
 };
 $('undo').onclick = () => { if (undoFn) { const f = undoFn; undoFn = null; f(); $('toast').classList.remove('on'); } };
+
+const SHOP = 'Cakaara Store', SHOPSUB = 'Dharka jumlada';
+let invC = null, pdfLib = null;
+const plain = v => money(v).replace('−','-');
+function loadPdf(){
+  if (window.jspdf) return Promise.resolve(window.jspdf);
+  if (!pdfLib) pdfLib = new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+    sc.onload = () => window.jspdf ? ok(window.jspdf) : no(); sc.onerror = () => { pdfLib = null; no(); };
+    document.head.appendChild(sc);
+  });
+  return pdfLib;
+}
+function waNum(p){
+  let d = String(p||'').replace(/\D/g,'');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.startsWith('0')) d = '252' + d.slice(1);
+  if (d && d.length <= 9) d = '252' + d;
+  return d;
+}
+function invData(c){
+  const rows = S.t.filter(t => t.c===c.id).sort((a,b) => a.ts-b.ts);
+  let run = 0, D = 0, P = 0;
+  const lines = rows.map(t => { run += t.ty==='d' ? t.a : -t.a; t.ty==='d' ? D += t.a : P += t.a; return {t, run}; });
+  const today = dk(Date.now());
+  return {rows: lines, D, P, due: run, no: 'CS-' + today.replace(/-/g,'').slice(2) + '-' + c.id.slice(0,4).toUpperCase(), date: nice(today)};
+}
+function waText(c, v){
+  const deyn = v.rows.filter(x => x.t.ty==='d').slice(-10);
+  return [`*${SHOP}* - Biilka deynta`, `Biil: ${v.no} · ${v.date}`, '', `Mudane/Marwo ${c.n},`, 'Alaabta aad deynta ku qaadatay:',
+    ...deyn.map(x => `• ${nice(dk(x.t.ts))} - ${x.t.x || 'Alaab'} - ${plain(x.t.a)}`),
+    '', `Wadarta deynta: ${plain(v.D)}`, `Lacag la bixiyay: ${plain(v.P)}`, `*Haraaga lagugu leeyahay: ${plain(v.due)}*`,
+    '', 'Mahadsanid.' + (S.shopTel ? ` ${SHOP}: ${S.shopTel}` : '')].join('\n');
+}
+function renderInv(){
+  const c = invC; if (!c) return;
+  const v = invData(c);
+  $('invDoc').innerHTML = `<div class="ph"><div><b>${SHOP}</b>${SHOPSUB}${S.shopTel ? ' · Tel: '+esc(S.shopTel) : ''}</div>
+    <div><b style="font-size:17px">BIILKA DEYNTA</b>${esc(v.no)}<br>${esc(v.date)}</div></div>
+    <div style="margin-bottom:12px"><span class="sm">Macmiilka</span><br><strong style="font-size:18px">${esc(c.n)}</strong>${c.p ? '<br>'+esc(c.p) : ''}</div>
+    <div style="overflow-x:auto"><table><thead><tr><th>Taariikh</th><th>Alaabta</th><th class="n">Deyn</th><th class="n">Bixin</th><th class="n">Haraaga</th></tr></thead><tbody>
+    ${v.rows.length ? v.rows.map(x => `<tr><td style="white-space:nowrap">${esc(nice(dk(x.t.ts)))}</td><td>${esc(x.t.x || (x.t.ty==='d'?'Alaab':'Lacag la bixiyay'))}</td>
+      <td class="n">${x.t.ty==='d' ? esc(money(x.t.a)) : ''}</td><td class="n">${x.t.ty==='p' ? esc(money(x.t.a)) : ''}</td><td class="n">${esc(money(x.run))}</td></tr>`).join('')
+      : '<tr><td colspan="5" class="sm">Wax dhaqdhaqaaq ah ma jiro.</td></tr>'}
+    </tbody></table></div>
+    <div style="display:flex;justify-content:flex-end;gap:20px;margin-top:10px;font-size:14px"><span>Wadarta deynta: <b>${esc(money(v.D))}</b></span><span>La bixiyay: <b>${esc(money(v.P))}</b></span></div>
+    <div class="due"><span>Haraaga lagugu leeyahay</span><span>${esc(money(v.due))}</span></div>`;
+  const n = waNum($('iP').value);
+  $('iWa').href = 'https://wa.me/' + n + '?text=' + encodeURIComponent(waText(c, v));
+}
+function openInv(c){
+  invC = c; $('iP').value = c.p || ''; $('iS').value = S.shopTel || '';
+  renderInv(); $('inv').showModal(); loadPdf().catch(() => {});
+}
+$('iX').onclick = () => $('inv').close();
+$('iP').oninput = () => renderInv();
+$('iP').onchange = () => { if (invC) { invC.p = $('iP').value.trim(); save(); render(); renderInv(); } };
+$('iS').onchange = () => { S.shopTel = $('iS').value.trim(); save(); renderInv(); };
+function buildPdf(J, c){
+  const v = invData(c), doc = new J.jsPDF({unit:'mm', format:'a4'}), W = 210, M = 14;
+  doc.setFillColor(18,48,90); doc.rect(0,0,W,34,'F');
+  doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(22); doc.text(SHOP, M, 16);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(SHOPSUB + (S.shopTel ? '  ·  Tel: ' + S.shopTel : ''), M, 24);
+  doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text('BIILKA DEYNTA', W-M, 14, {align:'right'});
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(v.no, W-M, 21, {align:'right'}); doc.text(v.date, W-M, 27, {align:'right'});
+  doc.setTextColor(91,100,117); doc.setFontSize(9); doc.text('MACMIILKA', M, 44);
+  doc.setTextColor(17,24,39); doc.setFont('helvetica','bold'); doc.setFontSize(14); doc.text(c.n, M, 51);
+  doc.setFont('helvetica','normal'); doc.setFontSize(10); if (c.p) doc.text('Tel: ' + c.p, M, 57);
+  const X = [M, 42, 128, 152, 176], R = W-M; let y = 68;
+  const head = () => { doc.setFont('helvetica','bold'); doc.setFontSize(10); doc.setTextColor(17,24,39);
+    doc.text('Taariikh', X[0], y); doc.text('Alaabta', X[1], y); doc.text('Deyn', X[3]-2, y, {align:'right'}); doc.text('Bixin', X[4]-2, y, {align:'right'}); doc.text('Haraaga', R, y, {align:'right'});
+    doc.setDrawColor(18,48,90); doc.setLineWidth(.6); doc.line(M, y+2, R, y+2); y += 8; doc.setFont('helvetica','normal'); };
+  head();
+  for (const x of v.rows) {
+    const it = doc.splitTextToSize(x.t.x || (x.t.ty==='d' ? 'Alaab' : 'Lacag la bixiyay'), X[2]-X[1]+20);
+    const h = Math.max(1, it.length) * 5 + 2;
+    if (y + h > 262) { doc.addPage(); y = 20; head(); }
+    doc.setTextColor(17,24,39); doc.text(nice(dk(x.t.ts)), X[0], y); doc.text(it, X[1], y);
+    if (x.t.ty==='d') { doc.setTextColor(200,38,47); doc.text(plain(x.t.a), X[3]-2, y, {align:'right'}); }
+    else { doc.setTextColor(29,95,209); doc.text(plain(x.t.a), X[4]-2, y, {align:'right'}); }
+    doc.setTextColor(17,24,39); doc.text(plain(x.run), R, y, {align:'right'});
+    doc.setDrawColor(227,231,238); doc.setLineWidth(.2); doc.line(M, y+h-3, R, y+h-3); y += h;
+  }
+  if (y > 240) { doc.addPage(); y = 20; }
+  y += 4; doc.setFontSize(10);
+  doc.text('Wadarta deynta: ' + plain(v.D), R, y, {align:'right'}); y += 6;
+  doc.text('Lacag la bixiyay: ' + plain(v.P), R, y, {align:'right'}); y += 5;
+  doc.setFillColor(253,236,236); doc.roundedRect(M, y, R-M, 14, 2, 2, 'F');
+  doc.setTextColor(200,38,47); doc.setFont('helvetica','bold'); doc.setFontSize(14);
+  doc.text('Haraaga lagugu leeyahay', M+5, y+9); doc.text(plain(v.due), R-5, y+9, {align:'right'});
+  doc.setTextColor(91,100,117); doc.setFont('helvetica','normal'); doc.setFontSize(9);
+  doc.text('Mahadsanid. Fadlan la xiriir dukaanka haddii aad wax su\'aal ah ka qabto biilkan.', M, 285);
+  return doc.output('blob');
+}
+$('iPdf').onclick = async () => {
+  const c = invC; if (!c) return;
+  const b = $('iPdf'); b.disabled = true; b.textContent = 'Diyaarinaya…';
+  try {
+    const J = await loadPdf();
+    const blob = buildPdf(J, c);
+    const dl = await (window.claude && claude.use ? claude.use('downloads') : null);
+    const name = 'biil-' + c.n.replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase() + '-' + dk(Date.now()) + '.pdf';
+    if (!dl) throw {code:'unavailable'};
+    await dl.save({filename: name, data: blob});
+    $('iMsg').textContent = 'PDF-ka waa la soo dejiyay. Hadda riix "U dir WhatsApp", kadib ku lifaaq faylka ' + name + '.';
+  } catch(e) {
+    const code = e && e.code;
+    $('iMsg').textContent = code==='declined' ? 'Soo dejinta waa la diiday.' : !window.jspdf ? 'Maktabadda PDF-ka lama soo rarin (internet ma jiraa?). Fariinta WhatsApp weli way shaqaynaysaa.' : 'PDF-ka lama soo dejin karo halkan. Fariinta WhatsApp weli way shaqaynaysaa.';
+  }
+  b.disabled = false; b.textContent = 'Soo deji PDF';
+};
 
 function csv(){
   const q = v => '"' + String(v).replace(/"/g,'""') + '"';
