@@ -156,8 +156,7 @@ header .meta{text-align:right;font-size:14px;opacity:.9;line-height:1.6}
     <div class="big num" id="cBal" style="font-size:40px"></div>
     <div class="sub" id="cBalLbl" style="color:var(--mut)"></div>
     <div class="acts">
-      <a class="btn grn" id="wa" target="_blank" rel="noopener">WhatsApp xasuusin</a>
-      <button class="ghost" id="copyMsg">Koobi fariinta</button>
+      <button class="grn" id="msgBtn">U dir macmiilka</button>
       <button id="invBtn">Invoice</button>
     </div>
   </div>
@@ -203,6 +202,18 @@ header .meta{text-align:right;font-size:14px;opacity:.9;line-height:1.6}
   <select id="invPick"></select>
   <img id="invImg" alt="Invoice">
   <div class="acts"><button class="ghost" id="invClose">Xir</button><button id="invSave">Soo deji sawirka</button></div>
+</div></div>
+<div class="modal" id="mMsg"><div class="box wide">
+  <h2 style="margin:0 0 4px;font-size:18px">Fariinta macmiilka</h2>
+  <div class="sub" style="color:var(--mut);font-size:14px">Halkan wax ka beddel kahor intaadan dirin.</div>
+  <label style="display:flex;gap:8px;align-items:center;margin:10px 0 6px;color:var(--ink)"><input type="checkbox" id="msgAll" style="width:auto;min-height:0"> Ku dar taariikhda oo dhan (ma aha oo keliya deynta furan)</label>
+  <textarea id="msgText" rows="14" style="width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:15px/1.5 inherit;font-family:inherit;background:var(--paper);color:var(--ink);resize:vertical"></textarea>
+  <div class="sub" id="msgNote" style="color:var(--mut);font-size:13px;margin-top:4px"></div>
+  <div class="acts">
+    <button class="ghost" id="msgClose">Xir</button>
+    <button class="ghost" id="msgCopy">Koobi</button>
+    <a class="btn grn" id="msgWa" target="_blank" rel="noopener">Ku dir WhatsApp</a>
+  </div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -308,7 +319,6 @@ function stats(d){
 const customers=()=>Object.entries(current()).filter(([,d])=>!d.removed).map(([id,d])=>({id,d,s:stats(d)}));
 
 function waNumber(p){let n=String(p||'').replace(/\D/g,'');if(!n)return'';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n=n.slice(1);if(n.length<=9)n='252'+n;return n;}
-function reminder(c){return 'Asc '+c.d.name+', deyntaada '+(set.shop?set.shop+' ':'')+'waa '+money(c.s.bal)+'. Fadlan nala soo xiriir. Mahadsanid.';}
 
 /* ---- render ---- */
 function render(){
@@ -340,9 +350,7 @@ function renderCust(){
   $('cMeta').textContent=[d.phone,d.note].filter(Boolean).join(' · ')||'Telefoon lama gelin';
   $('cBal').textContent=money(c.s.bal);$('cBal').className='big num '+(c.s.bal>0?'owe':'clear');
   $('cBalLbl').textContent=c.s.bal>0?(c.s.lastPay?'Bixintii u dambeysay: '+c.s.lastPay:'Weli wax ma bixin'):c.s.bal<0?'Horay ayuu u bixiyay — lacag ayuu idinku leeyahay':'Deyn ma laha';
-  const wn=waNumber(d.phone);
-  $('wa').style.display=wn&&c.s.bal>0?'':'none';$('wa').href='https://wa.me/'+wn+'?text='+encodeURIComponent(reminder(c));
-  $('copyMsg').style.display=c.s.bal>0?'':'none';
+
   const es=[...(d.entries||[])].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));
   let run=0;
   const rows=es.map(e=>{if(!e.del)run+=e.k==='debt'?e.amt:-e.amt;const dc=e.del?' del':'';
@@ -435,7 +443,47 @@ $('hist').onclick=async e=>{const b=e.target.closest('[data-x]');if(!b)return;
 $('rmC').onclick=async()=>{const d=current()[view.cid],s=stats(d);
   if(!await ask(s.bal>0?d.name+' wuxuu wali ku leeyahay '+money(s.bal)+'. Ma hubtaa inaad tirtirto?':'Tirtir '+d.name+'?','Tirtir'))return;
   commit(view.cid,{t:'rm'});view.cid=null;show();};
-$('copyMsg').onclick=async()=>{const d=current()[view.cid];try{await navigator.clipboard.writeText(reminder({d,s:stats(d)}));toast('Fariinta waa la koobiyay');}catch(e){toast('Koobi lama samayn karo halkan');}};
+/* ---- detailed statement message for the customer ---- */
+function detailMsg(d,all){
+  const es=liveEntries(d),s=stats(d);
+  let run=0,start=0;es.forEach((e,i)=>{run=r2(run+(e.k==='debt'?e.amt:-e.amt));if(run<=0)start=i+1;});
+  let sel=all||start>=es.length?es:es.slice(start);
+  const L=[];
+  L.push('Asc '+d.name+',');
+  L.push('Kani waa xisaabtaada'+(set.shop?' '+set.shop:'')+':');L.push('');
+  const MAX=30;let hidden=0;
+  if(sel.length>MAX){hidden=sel.length-MAX;sel=sel.slice(-MAX);}
+  if(hidden)L.push('('+hidden+' qoraal oo hore lama soo gelin)'),L.push('');
+  if(!all&&start>0&&start<es.length)L.push('Deynta furan laga bilaabo '+short(es[start].date)+':'),L.push('');
+  let td=0,tp=0;
+  for(const e of sel){
+    if(e.k==='debt'){td+=e.amt;
+      L.push(short(e.date)+' — Deyn '+money(e.amt));
+      if(e.items&&e.items.length)e.items.forEach(i=>L.push('   • '+i.n+' ×'+i.q+' @ '+money(i.p)+' = '+money(r2(i.q*i.p))));
+      if(e.note)L.push('   '+e.note);
+    }else{tp+=e.amt;L.push(short(e.date)+' — Bixin '+money(e.amt)+(e.note?' ('+e.note+')':''));}
+  }
+  L.push('');
+  const opening=r2(s.bal-(td-tp));
+  if(opening)L.push('Haraagii hore: '+money(opening));
+  L.push('Deyn: '+money(r2(td)));
+  if(tp)L.push('La bixiyay: '+money(r2(tp)));
+  L.push('*'+(s.bal>0?'Haraaga lagu leeyahay':s.bal<0?'Waad naga leedahay':'Haraa')+': '+money(Math.abs(s.bal))+'*');
+  L.push('');
+  L.push('Fadlan nala soo xiriir'+(set.phone?': '+set.phone:'')+'. Mahadsanid.');
+  return L.join('\n');
+}
+function updWa(){
+  const d=current()[view.cid],wn=waNumber(d.phone),t=$('msgText').value;
+  $('msgWa').href=(wn?'https://wa.me/'+wn:'https://wa.me/')+'?text='+encodeURIComponent(t);
+  $('msgNote').textContent=(wn?'Waxaa loo dirayaa: +'+wn:'Telefoon lama gelin — WhatsApp ayaa ku weydiin doona cidda loo dirayo.')+(t.length>3500?' · Fariintu waa dheer tahay; WhatsApp ayaa laga yaabaa inuu gooyo — isticmaal Koobi.':'');
+}
+function fillMsg(){$('msgText').value=detailMsg(current()[view.cid],$('msgAll').checked);updWa();}
+$('msgBtn').onclick=()=>{const d=current()[view.cid];if(!liveEntries(d).length)return toast('Weli wax lama qorin');$('msgAll').checked=false;fillMsg();$('mMsg').classList.add('on');};
+$('msgAll').onchange=fillMsg;
+$('msgText').oninput=updWa;
+$('msgClose').onclick=()=>$('mMsg').classList.remove('on');
+$('msgCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('msgText').value);toast('Fariinta waa la koobiyay');}catch(e){$('msgText').select();toast('Koobi lama samayn karo — dooro qoraalka oo gacanta ku koobi');}};
 
 /* ---- settings & backup ---- */
 $('sShop').value=set.shop;$('sCur').value=set.cur;$('sPhone').value=set.phone||'';$('sAddr').value=set.addr||'';
