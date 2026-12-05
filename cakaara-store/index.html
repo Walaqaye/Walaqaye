@@ -61,6 +61,8 @@ details{margin-top:22px}summary{cursor:pointer;color:var(--mut);padding:8px 0}
 .modal{position:fixed;inset:0;background:rgba(10,14,22,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
 .modal.on{display:flex}.modal .box{background:var(--paper);border-radius:14px;padding:18px;width:100%;max-width:420px}
 .modal p{margin:0 0 14px}
+.modal .wide{max-width:560px;max-height:92vh;overflow:auto}
+#invImg{width:100%;border:1px solid var(--line);border-radius:8px;display:block;margin-top:10px;background:#fff}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:10px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
@@ -99,6 +101,8 @@ details{margin-top:22px}summary{cursor:pointer;color:var(--mut);padding:8px 0}
       <div class="grid">
         <div><label for="sShop">Magaca dukaanka</label><input id="sShop"></div>
         <div><label for="sCur">Calaamadda lacagta</label><input id="sCur" placeholder="$"></div>
+        <div><label for="sPhone">Telefoonka dukaanka</label><input id="sPhone" type="tel" placeholder="61xxxxxxx"></div>
+        <div><label for="sAddr">Cinwaanka (invoice-ka)</label><input id="sAddr" placeholder="Magaalada, xaafadda"></div>
       </div>
       <div class="acts"><button id="saveSet">Kaydi dejinta</button></div>
       <div class="acts">
@@ -120,6 +124,7 @@ details{margin-top:22px}summary{cursor:pointer;color:var(--mut);padding:8px 0}
     <div class="acts">
       <a class="btn grn" id="wa" target="_blank" rel="noopener">WhatsApp xasuusin</a>
       <button class="ghost" id="copyMsg">Koobi fariinta</button>
+      <button id="invBtn">Invoice</button>
     </div>
   </div>
   <div class="card">
@@ -153,6 +158,12 @@ details{margin-top:22px}summary{cursor:pointer;color:var(--mut);padding:8px 0}
   <label for="fPhone">Telefoon</label><input id="fPhone" type="tel" inputmode="tel" placeholder="61xxxxxxx">
   <label for="fNote">Xusuus (ikhtiyaari)</label><input id="fNote" placeholder="tusaale: xaafadda, shaqada">
   <div class="acts"><button class="ghost" id="fCancel">Ka noqo</button><button id="fSave">Kaydi</button></div>
+</div></div>
+<div class="modal" id="mInv"><div class="box wide">
+  <label for="invPick" style="margin-top:0">Nooca invoice-ka</label>
+  <select id="invPick"></select>
+  <img id="invImg" alt="Invoice">
+  <div class="acts"><button class="ghost" id="invClose">Xir</button><button id="invSave">Soo deji sawirka</button></div>
 </div></div>
 <div class="toast" id="toast"></div>
 
@@ -238,7 +249,7 @@ async function init(){
     const id=user?await user.id():null;
     if(!db||!id){clearTimeout(slow);MODE='nodb';showNote('Kaydka online lama heli karo (ma gashay akoonkaaga Claude?). Waxa aad geliso taleefankan ayay ku jiraan ilaa aad gasho.');return render();}
     DB=db;UID=id;MODE='db';status();
-    DB.doc('data/users/'+UID+'/book').get().then(s=>{if(s.exists){const v=s.data();if(v&&v.set){set=Object.assign(set,v.set);$('sShop').value=set.shop;$('sCur').value=set.cur;persist();render();}}}).catch(()=>{});
+    DB.doc('data/users/'+UID+'/book').get().then(s=>{if(s.exists){const v=s.data();if(v&&v.set){set=Object.assign(set,v.set);$('sShop').value=set.shop;$('sCur').value=set.cur;$('sPhone').value=set.phone||'';$('sAddr').value=set.addr||'';persist();render();}}}).catch(()=>{});
     col().onSnapshot(snap=>{
       const m={};snap.docs.forEach(d=>{m[d.id]=clone(d.data());});server=m;persist();
       if(!snap.metadata.fromCache){loaded=true;clearTimeout(slow);showNote('');}
@@ -342,8 +353,8 @@ $('rmC').onclick=async()=>{const d=current()[view.cid],s=stats(d);
 $('copyMsg').onclick=async()=>{const d=current()[view.cid];try{await navigator.clipboard.writeText(reminder({d,s:stats(d)}));toast('Fariinta waa la koobiyay');}catch(e){toast('Koobi lama samayn karo halkan');}};
 
 /* ---- settings & backup ---- */
-$('sShop').value=set.shop;$('sCur').value=set.cur;
-$('saveSet').onclick=()=>{set.shop=$('sShop').value.trim();set.cur=$('sCur').value.trim()||'$';persist();render();
+$('sShop').value=set.shop;$('sCur').value=set.cur;$('sPhone').value=set.phone||'';$('sAddr').value=set.addr||'';
+$('saveSet').onclick=()=>{set.shop=$('sShop').value.trim();set.cur=$('sCur').value.trim()||'$';set.phone=$('sPhone').value.trim();set.addr=$('sAddr').value.trim();persist();render();
   if(MODE==='db')DB.doc('data/users/'+UID+'/book').set({set}).catch(()=>toast('Dejinta lama dirin — taleefanka ayay ku jirtaa'));toast('Waa la kaydiyay');};
 async function download(name,text){
   try{const d=window.claude&&window.claude.use?await claude.use('downloads'):null;
@@ -362,9 +373,89 @@ $('bImp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new File
       commit(id,{t:'cust',name:c.name,phone:String(c.phone||''),note:String(c.note||'')});
       for(const e of c.entries||[]){if(!e||!e.id||!(+e.amt>0))continue;commit(id,{t:'add',e:{id:String(e.id),k:e.k==='pay'?'pay':'debt',amt:r2(e.amt),date:String(e.date||today()).slice(0,10),note:String(e.note||''),at:+e.at||0}});if(e.del)commit(id,{t:'del',id:String(e.id)});}
       if(c.removed)commit(id,{t:'rm'});}
-    if(d.set){set=Object.assign(set,{shop:String(d.set.shop||''),cur:String(d.set.cur||'$')});$('sShop').value=set.shop;$('sCur').value=set.cur;persist();}
+    if(d.set){set=Object.assign(set,{shop:String(d.set.shop||''),cur:String(d.set.cur||'$'),phone:String(d.set.phone||''),addr:String(d.set.addr||'')});$('sPhone').value=set.phone;$('sAddr').value=set.addr;$('sShop').value=set.shop;$('sCur').value=set.cur;persist();}
     render();toast('Backup-ka waa la soo celiyay');};
   r.readAsText(f);ev.target.value='';};
+
+/* ---- invoice (PNG, ready for WhatsApp) ---- */
+let invBlob=null,invName='';
+function liveEntries(d){return [...(d.entries||[])].filter(e=>!e.del).sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));}
+function openInvoice(){
+  const d=current()[view.cid];const es=liveEntries(d);
+  if(!es.length)return toast('Weli wax lama qorin');
+  $('invPick').innerHTML='<option value="all">Bayaan buuxa (dhammaan)</option>'+es.slice().reverse().map(e=>`<option value="${esc(e.id)}">Rasiid · ${esc(short(e.date))} · ${e.k==='debt'?'Deyn':'Bixin'} ${esc(money(e.amt))}${e.note?' · '+esc(e.note.slice(0,24)):''}</option>`).join('');
+  $('mInv').classList.add('on');drawInvoice();
+}
+async function drawInvoice(){
+  const d=current()[view.cid],pick=$('invPick').value,es=liveEntries(d);
+  try{await document.fonts.ready;}catch(e){}
+  const F='Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+  const W=1080,P=64,one=pick!=='all'?es.find(e=>e.id===pick):null;
+  const rows=one?[one]:es;
+  // running balance per entry
+  let run=0;const bal={};es.forEach(e=>{run+=e.k==='debt'?e.amt:-e.amt;bal[e.id]=r2(run);});
+  const cv=document.createElement('canvas');cv.width=W;cv.height=1000+rows.length*110;const H=cv.height;const x=cv.getContext('2d');
+  const txt=(t,X,Y,font,col,al='left')=>{x.font=font;x.fillStyle=col;x.textAlign=al;x.fillText(t,X,Y);};
+  const wrap=(t,w,font)=>{x.font=font;const ws=String(t).split(/\s+/);const ls=[''];for(const wd of ws){const tr=(ls[ls.length-1]+' '+wd).trim();if(x.measureText(tr).width<=w||!ls[ls.length-1])ls[ls.length-1]=tr;else ls.push(wd);}return ls.length>2?[ls[0],fit(ls.slice(1).join(' '),w,font)]:ls;};
+  const fit=(t,w,font)=>{x.font=font;t=String(t);if(x.measureText(t).width<=w)return t;while(t.length&&x.measureText(t+'…').width>w)t=t.slice(0,-1);return t+'…';};
+  x.fillStyle='#fff';x.fillRect(0,0,W,H);
+  // header band
+  x.fillStyle='#1d2f5c';x.fillRect(0,0,W,250);
+  txt(fit(set.shop||'Dukaanka',W-2*P-330,'800 54px '+F),P,105,'800 54px '+F,'#fff');
+  txt([set.phone,set.addr].filter(Boolean).join('  ·  '),P,160,'400 30px '+F,'rgba(255,255,255,.8)');
+  txt(one?'RASIID':'INVOICE',W-P,100,'800 44px '+F,'#fff','right');
+  const no=one?'R-'+one.id.slice(-6).toUpperCase():'B-'+today().replace(/-/g,'').slice(2)+'-'+view.cid.slice(-4).toUpperCase();
+  txt('No. '+no,W-P,148,'400 28px '+F,'rgba(255,255,255,.8)','right');
+  txt('Taariikh: '+today(),W-P,190,'400 28px '+F,'rgba(255,255,255,.8)','right');
+  // customer
+  let y=320;
+  txt('MACMIILKA',P,y,'600 24px '+F,'#5e6778');
+  txt(fit(d.name,W-2*P,'800 40px '+F),P,y+52,'800 40px '+F,'#18202e');
+  if(d.phone)txt(d.phone,P,y+98,'400 30px '+F,'#5e6778');
+  y+=170;
+  // table
+  const cols=one?{date:P,desc:P+170,amt:W-P}:{date:P,desc:P+150,debt:W-P-330,pay:W-P-170,bal:W-P};
+  x.fillStyle='#f3f4f7';x.fillRect(P-16,y-44,W-2*P+32,62);
+  const hf='600 24px '+F;
+  txt('Taariikh',cols.date,y,hf,'#5e6778');txt('Sharaxaad',cols.desc,y,hf,'#5e6778');
+  if(one)txt('Lacag',cols.amt,y,hf,'#5e6778','right');
+  else{txt('Deyn',cols.debt,y,hf,'#5e6778','right');txt('Bixin',cols.pay,y,hf,'#5e6778','right');txt('Haray',cols.bal,y,hf,'#5e6778','right');}
+  y+=72;
+  const rf='400 28px '+F;
+  rows.forEach(e=>{
+    txt(short(e.date),cols.date,y,rf,'#18202e');
+    const desc=e.note||(e.k==='debt'?'Deyn':'Bixin');
+    const lines=wrap(one?(e.k==='debt'?'Deyn: ':'Bixin: ')+desc:desc,one?cols.amt-cols.desc-200:cols.debt-cols.desc-150,rf);
+    lines.forEach((l,i)=>txt(l,cols.desc,y+i*36,rf,'#18202e'));
+    if(one){txt(money(e.amt),cols.amt,y,'600 28px '+F,e.k==='debt'?'#c2372b':'#17794f','right');}
+    else{
+      if(e.k==='debt')txt(money(e.amt),cols.debt,y,rf,'#c2372b','right');else txt(money(e.amt),cols.pay,y,rf,'#17794f','right');
+      txt(money(bal[e.id]),cols.bal,y,rf,'#18202e','right');}
+    const ex=(lines.length-1)*36;x.fillStyle='#e1e4ea';x.fillRect(P-16,y+22+ex,W-2*P+32,2);y+=62+ex;
+  });
+  // totals
+  y+=40;const total=stats(d).bal;
+  if(!one){
+    const td=r2(es.filter(e=>e.k==='debt').reduce((a,e)=>a+e.amt,0)),tp=r2(es.filter(e=>e.k==='pay').reduce((a,e)=>a+e.amt,0));
+    txt('Wadarta deynta',W-P-330,y,rf,'#5e6778','right');txt(money(td),W-P,y,rf,'#18202e','right');y+=48;
+    txt('Wadarta bixinta',W-P-330,y,rf,'#5e6778','right');txt(money(tp),W-P,y,rf,'#18202e','right');y+=30;
+  }
+  const box=(label,amt,red)=>{x.fillStyle=red?'#fbeceb':'#e6f4ec';x.fillRect(P-16,y,W-2*P+32,120);
+    txt(label,P+10,y+72,'800 30px '+F,red?'#c2372b':'#17794f');txt(money(Math.abs(amt)),W-P-10,y+80,'800 52px '+F,red?'#c2372b':'#17794f','right');y+=120;};
+  if(one){
+    box(one.k==='debt'?'DEYNTA LA QAATAY':'LACAGTA LA BIXIYAY',one.amt,one.k==='debt');
+    y+=56;txt('Haraaga guud ee hadda:',P,y,'400 28px '+F,'#5e6778');txt(money(total),W-P,y,'800 32px '+F,total>0?'#c2372b':'#17794f','right');
+  }else box(total>0?'HARAAGA LAGU LEEYAHAY':total<0?'WAAD KU LEEDAHAY':'DEYN MA JIRTO',total,total>0);
+  y+=90;txt('Mahadsanid!',W/2,y,'600 30px '+F,'#1d2f5c','center');y+=60;
+  const out=document.createElement('canvas');out.width=W;out.height=Math.min(y,H);out.getContext('2d').drawImage(cv,0,0);
+  invName=(one?'rasiid-':'invoice-')+d.name.replace(/[^\wÀ-￿-]+/g,'-').slice(0,30)+'-'+today()+'.png';
+  invBlob=await new Promise(r=>out.toBlob(r,'image/png'));
+  $('invImg').src=out.toDataURL('image/png');
+}
+$('invBtn').onclick=openInvoice;
+$('invPick').onchange=drawInvoice;
+$('invClose').onclick=()=>$('mInv').classList.remove('on');
+$('invSave').onclick=()=>{if(invBlob)download(invName,invBlob);};
 
 render();
 init();
