@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Walaqaye Trade — Paper Trading</title>
+<title>Walaqaye Trade — Forex &amp; Gold</title>
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
 <style>
   :root {
@@ -17,7 +17,8 @@
     border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
   button { cursor: pointer; }
   button:hover { border-color: #3a4256; }
-  .app { display: grid; height: 100vh; grid-template-columns: 1fr 320px;
+  a { color: #6d9bff; }
+  .app { display: grid; height: 100vh; grid-template-columns: minmax(0, 1fr) 320px;
     grid-template-rows: auto 1fr 230px; grid-template-areas: "top top" "chart side" "bottom side"; }
   header { grid-area: top; display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
     padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -25,7 +26,7 @@
   header .price { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
   header .chg { font-variant-numeric: tabular-nums; }
   .tf button.on, .ind button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .tf, .ind { display: flex; gap: 4px; }
+  .tf, .ind { display: flex; gap: 4px; flex-wrap: wrap; }
   .status { margin-left: auto; color: var(--muted); font-size: 12px; }
   .status .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); margin-right: 5px; }
   .status.live .dot { background: var(--up); } .status.demo .dot { background: var(--warn); }
@@ -36,18 +37,21 @@
     overflow: auto; display: flex; flex-direction: column; gap: 12px; }
   .card { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
   .card h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-  .kv { display: flex; justify-content: space-between; padding: 2px 0; font-variant-numeric: tabular-nums; }
+  .kv { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; font-variant-numeric: tabular-nums; }
   .kv span:first-child { color: var(--muted); }
   .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
   .seg button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
   label { display: block; color: var(--muted); font-size: 12px; margin: 6px 0 3px; }
-  input { width: 100%; }
+  input, select.full { width: 100%; }
   .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .pct { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-top: 6px; }
   .pct button { padding: 4px 0; font-size: 12px; }
+  .calc { margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12px; }
   .act { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 10px; }
-  .buy { background: var(--up); border-color: var(--up); color: #fff; font-weight: 700; padding: 10px; }
-  .sell { background: var(--down); border-color: var(--down); color: #fff; font-weight: 700; padding: 10px; }
+  .act button { padding: 8px; color: #fff; font-weight: 700; line-height: 1.2; }
+  .act small { display: block; font-weight: 500; font-variant-numeric: tabular-nums; opacity: .9; }
+  .buy { background: var(--up); border-color: var(--up); }
+  .sell { background: var(--down); border-color: var(--down); }
   .hint { color: var(--muted); font-size: 11px; margin-top: 6px; }
   .bottom { grid-area: bottom; min-width: 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
   .tabs { display: flex; gap: 2px; padding: 6px 10px 0; border-bottom: 1px solid var(--line); background: var(--panel); }
@@ -61,10 +65,10 @@
   .up { color: var(--up); } .down { color: var(--down); } .muted { color: var(--muted); }
   .empty { color: var(--muted); padding: 16px; }
   #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: #222a3a;
-    border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
   #toast.show { opacity: 1; }
   @media (max-width: 860px) {
-    .app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto;
+    .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 55vh auto auto;
       grid-template-areas: "top" "chart" "side" "bottom"; height: auto; }
     aside { border-left: 0; border-top: 1px solid var(--line); }
     .bottom { min-height: 260px; }
@@ -77,7 +81,7 @@
     <span class="brand">📈 Walaqaye Trade</span>
     <select id="symbol"></select>
     <span class="price" id="lastPrice">—</span>
-    <span class="chg" id="chg">—</span>
+    <span class="chg" id="chg"></span>
     <div class="tf" id="tf"></div>
     <div class="ind" id="ind">
       <button data-ind="sma">SMA 20</button>
@@ -93,10 +97,17 @@
   <aside>
     <div class="card">
       <h3>Akoonka (Paper)</h3>
-      <div class="kv"><span>Lacagta caddaanka ah</span><span id="cash">—</span></div>
+      <div class="kv"><span>Balance</span><span id="balance">—</span></div>
       <div class="kv"><span>Equity</span><span id="equity">—</span></div>
-      <div class="kv"><span>Faa'iido aan la xaqiijin</span><span id="upnl">—</span></div>
-      <div class="kv"><span>Faa'iido la xaqiijiyay</span><span id="rpnl">—</span></div>
+      <div class="kv"><span>Faa'iido furan (P&amp;L)</span><span id="upnl">—</span></div>
+      <div class="kv"><span>Margin la isticmaalay</span><span id="margin">—</span></div>
+      <div class="kv"><span>Free margin</span><span id="free">—</span></div>
+      <div class="kv"><span>Margin level</span><span id="mlevel">—</span></div>
+      <label>Leverage</label>
+      <select id="leverage" class="full">
+        <option value="10">1:10</option><option value="30">1:30</option><option value="50">1:50</option>
+        <option value="100">1:100</option><option value="200">1:200</option><option value="500">1:500</option>
+      </select>
       <button id="reset" style="width:100%;margin-top:8px">Dib u bilow ($10,000)</button>
     </div>
 
@@ -104,31 +115,48 @@
       <h3>Dalab cusub</h3>
       <div class="seg" id="otype">
         <button data-t="market" class="on">Market</button>
-        <button data-t="limit">Limit</button>
+        <button data-t="pending">Pending (Limit/Stop)</button>
       </div>
-      <div id="limitBox" style="display:none">
-        <label>Qiimaha limit-ka</label>
-        <input id="limitPrice" type="number" step="any" min="0">
+      <div id="pendBox" style="display:none">
+        <label>Qiimaha dalabka</label>
+        <input id="pendPrice" type="number" step="any" min="0">
       </div>
-      <label>Cadadka (USDT)</label>
-      <input id="amount" type="number" step="any" min="0" value="1000">
-      <div class="pct"><button data-p="10">10%</button><button data-p="25">25%</button><button data-p="50">50%</button><button data-p="100">100%</button></div>
+      <label>Lot</label>
+      <input id="lots" type="number" step="0.01" min="0.01" value="0.10">
+      <div class="pct"><button data-l="0.01">0.01</button><button data-l="0.1">0.10</button><button data-l="0.5">0.50</button><button data-l="1">1.00</button></div>
       <div class="row2">
         <div><label>Stop Loss</label><input id="sl" type="number" step="any" min="0" placeholder="ikhtiyaari"></div>
         <div><label>Take Profit</label><input id="tp" type="number" step="any" min="0" placeholder="ikhtiyaari"></div>
       </div>
-      <div class="act">
-        <button class="buy" id="buyBtn">Iibso / Long</button>
-        <button class="sell" id="sellBtn">Iibi / Short</button>
+      <div class="calc">
+        <div class="kv"><span>Cabbirka</span><span id="cUnits">—</span></div>
+        <div class="kv"><span>Margin loo baahan yahay</span><span id="cMargin">—</span></div>
+        <div class="kv"><span>Qiimaha 1 pip</span><span id="cPip">—</span></div>
+        <div class="kv"><span>Spread</span><span id="cSpread">—</span></div>
       </div>
-      <div class="hint">Lacag dhab ah ma jirto. Qiimaha waa xog toos ah oo suuqa ka timid marka xiriirku shaqeeyo.</div>
+      <div class="act">
+        <button class="sell" id="sellBtn">SELL<small id="bidTxt">—</small></button>
+        <button class="buy" id="buyBtn">BUY<small id="askTxt">—</small></button>
+      </div>
+      <div class="hint">Lacag dhab ah ma jirto. Forex-ku wuxuu xiran yahay Sabti iyo Axad.</div>
+    </div>
+
+    <div class="card">
+      <h3>Xogta tooska ah</h3>
+      <div class="hint" style="margin:0 0 6px">Qiimaha dhabta ah waxaa laga keenaa <a href="https://twelvedata.com/pricing" target="_blank" rel="noopener">Twelve Data</a>. Samee akoon bilaash ah, kadibna halkan ku dheji API key-gaaga. Haddii aadan key gelin, app-ku wuxuu ku shaqeeyaa Demo.</div>
+      <input id="apikey" type="password" placeholder="API key" autocomplete="off">
+      <div class="row2" style="margin-top:6px">
+        <button id="saveKey">Kaydi</button>
+        <button id="clearKey">Tirtir</button>
+      </div>
+      <div class="hint">Qorshaha bilaashka ah: 8 codsi daqiiqaddii, 800 maalintii. Qiimaha lacagta aad fiirinayso wuxuu cusboonaadaa 20-kii ilbiriqsi mar, kuwa kalena 3-dii daqiiqo mar. Key-ga wuxuu ku kaydsan yahay browser-kan oo keliya.</div>
     </div>
   </aside>
 
   <div class="bottom">
     <div class="tabs" id="tabs">
       <button data-tab="pos" class="on">Booska furan</button>
-      <button data-tab="ord">Dalabaadka sugaya</button>
+      <button data-tab="ord">Pending</button>
       <button data-tab="hist">Taariikhda</button>
     </div>
     <div class="tabbody" id="tabbody"></div>
@@ -139,43 +167,65 @@
 <script>
 (() => {
   'use strict';
-  const SYMBOLS = ['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT','ADAUSDT','AVAXUSDT'];
+  // name, Twelve Data symbol, demo start price, decimals, pip size, contract size per lot, typical spread (pips), relative volatility
+  const INSTR = {
+    XAUUSD: { name: 'Gold',      td: 'XAU/USD', base: 4200,   dp: 2, pip: 0.1,    cs: 100,    spread: 3,   vol: 2.2 },
+    EURUSD: { name: 'Euro',      td: 'EUR/USD', base: 1.1600, dp: 5, pip: 0.0001, cs: 100000, spread: 1.0, vol: 1 },
+    GBPUSD: { name: 'Pound',     td: 'GBP/USD', base: 1.3300, dp: 5, pip: 0.0001, cs: 100000, spread: 1.3, vol: 1.1 },
+    USDJPY: { name: 'Yen',       td: 'USD/JPY', base: 152.00, dp: 3, pip: 0.01,   cs: 100000, spread: 1.2, vol: 1.2 },
+    AUDUSD: { name: 'Aussie',    td: 'AUD/USD', base: 0.6600, dp: 5, pip: 0.0001, cs: 100000, spread: 1.2, vol: 1.1 },
+    USDCAD: { name: 'Loonie',    td: 'USD/CAD', base: 1.3900, dp: 5, pip: 0.0001, cs: 100000, spread: 1.5, vol: 0.9 },
+    USDCHF: { name: 'Swissy',    td: 'USD/CHF', base: 0.8000, dp: 5, pip: 0.0001, cs: 100000, spread: 1.5, vol: 1 },
+    NZDUSD: { name: 'Kiwi',      td: 'NZD/USD', base: 0.5800, dp: 5, pip: 0.0001, cs: 100000, spread: 1.6, vol: 1.1 },
+  };
+  const SYMBOLS = Object.keys(INSTR);
   const TFS = ['1m','5m','15m','1h','4h','1d'];
   const TF_SEC = { '1m':60, '5m':300, '15m':900, '1h':3600, '4h':14400, '1d':86400 };
-  const REST = 'https://data-api.binance.vision/api/v3';
-  const WS = 'wss://data-stream.binance.vision';
-  const START_CASH = 10000;
-  const STORE = 'walaqaye-paper-v1';
+  const TD_TF = { '1m':'1min', '5m':'5min', '15m':'15min', '1h':'1h', '4h':'4h', '1d':'1day' };
+  const TD = 'https://api.twelvedata.com';
+  const START = 10000, STOP_OUT = 50; // stop-out at 50% margin level
+  const STORE = 'walaqaye-fx-v1';
 
-  // ---------- state ----------
-  let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(STORE + '-prefs') || '{}') || {}; } catch {}
-  let symbol = SYMBOLS.includes(prefs.symbol) ? prefs.symbol : 'BTCUSDT';
+  // ---------- storage ----------
+  const ls = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} }, del(k) { try { localStorage.removeItem(k); } catch {} } };
+  let prefs = {}; try { prefs = JSON.parse(ls.get(STORE + '-prefs') || '{}') || {}; } catch {}
+  let symbol = SYMBOLS.includes(prefs.symbol) ? prefs.symbol : 'XAUUSD';
   let tf = TFS.includes(prefs.tf) ? prefs.tf : '1h';
   const indOn = Object.assign({ sma: true, ema: false, bb: false, rsi: false }, prefs.ind || {});
-  let acct = loadAcct();
-  const prices = {};        // symbol -> last price
-  const dayOpen = {};       // symbol -> 24h change pct
-  let candles = [];         // active symbol candles
-  let demo = false;
+  let apiKey = ls.get(STORE + '-key') || '';
+  const newAcct = () => ({ balance: START, leverage: 100, positions: [], orders: [], history: [], seq: 1 });
+  let acct = (() => { try { const a = JSON.parse(ls.get(STORE)); if (a && typeof a.balance === 'number') return a; } catch {} return newAcct(); })();
+  const save = () => ls.set(STORE, JSON.stringify(acct));
+  const savePrefs = () => ls.set(STORE + '-prefs', JSON.stringify({ symbol, tf, ind: indOn }));
+
+  const mid = {};        // symbol -> mid price
+  const chg24 = {};      // symbol -> % change
+  let candles = [];
+  let live = false;
   let orderType = 'market';
   let tab = 'pos';
 
-  function loadAcct() {
-    try { const a = JSON.parse(localStorage.getItem(STORE)); if (a && typeof a.cash === 'number') return a; } catch {}
-    return { cash: START_CASH, realized: 0, positions: [], orders: [], history: [], seq: 1 };
-  }
-  function save() { try { localStorage.setItem(STORE, JSON.stringify(acct)); } catch {} }
-  function savePrefs() { try { localStorage.setItem(STORE + '-prefs', JSON.stringify({ symbol, tf, ind: indOn })); } catch {} }
+  // ---------- pricing helpers ----------
+  const I = s => INSTR[s];
+  const half = s => I(s).spread * I(s).pip / 2;
+  const bid = s => mid[s] - half(s);
+  const ask = s => mid[s] + half(s);
+  const usdQuote = s => s.endsWith('USD');               // XXX/USD and XAU/USD: P&L already in USD
+  const toUsd = (s, amtQuote, px) => usdQuote(s) ? amtQuote : amtQuote / px;
+  const notionalUsd = (s, units, px) => usdQuote(s) ? units * px : units; // USD/XXX: base is USD
+  const pipValue = (s, units, px) => toUsd(s, I(s).pip * units, px);
+  const exitPx = p => p.side === 'long' ? bid(p.symbol) : ask(p.symbol);
+  const posPnl = p => { const px = exitPx(p); const d = (p.side === 'long' ? px - p.entry : p.entry - px) * p.units; return { px, pnl: toUsd(p.symbol, d, px), pips: (p.side === 'long' ? px - p.entry : p.entry - px) / I(p.symbol).pip }; };
 
   // ---------- formatting ----------
-  const fmtUsd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  const decimals = p => p >= 1000 ? 2 : p >= 1 ? 4 : 6;
-  const fmtP = p => p == null || isNaN(p) ? '—' : p.toLocaleString('en-US', { minimumFractionDigits: decimals(p), maximumFractionDigits: decimals(p) });
-  const fmtQ = q => q.toLocaleString('en-US', { maximumFractionDigits: 6 });
-  const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'muted';
   const $ = id => document.getElementById(id);
+  const fmtUsd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const fmtP = (s, p) => p == null || isNaN(p) ? '—' : p.toLocaleString('en-US', { minimumFractionDigits: I(s).dp, maximumFractionDigits: I(s).dp });
+  const fmtLots = l => l.toFixed(2);
+  const cls = v => v > 0 ? 'up' : v < 0 ? 'down' : 'muted';
+  const pretty = s => s === 'XAUUSD' ? 'XAU/USD' : s.slice(0, 3) + '/' + s.slice(3);
   let toastT;
-  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2600); }
+  function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2800); }
 
   // ---------- chart ----------
   const chartOpts = {
@@ -188,11 +238,13 @@
   };
   const chart = LightweightCharts.createChart($('chart'), chartOpts);
   const candleS = chart.addCandlestickSeries({ upColor: '#26a69a', downColor: '#ef5350', borderVisible: false, wickUpColor: '#26a69a', wickDownColor: '#ef5350' });
-  const volS = chart.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'vol', lastValueVisible: false, priceLineVisible: false });
-  chart.priceScale('vol').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-  candleS.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+  candleS.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.08 } });
   const line = (color, w = 1.5) => chart.addLineSeries({ color, lineWidth: w, lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false });
   const smaS = line('#f0b90b'), emaS = line('#ab47bc'), bbU = line('#42a5f5', 1), bbM = line('#42a5f580', 1), bbL = line('#42a5f5', 1);
+  function applyPriceFormat() {
+    const fmt = { type: 'price', precision: I(symbol).dp, minMove: 1 / 10 ** I(symbol).dp };
+    [candleS, smaS, emaS, bbU, bbM, bbL].forEach(s => s.applyOptions({ priceFormat: fmt }));
+  }
 
   const rsiChart = LightweightCharts.createChart($('rsi'), { ...chartOpts, timeScale: { ...chartOpts.timeScale, visible: false } });
   const rsiS = rsiChart.addLineSeries({ color: '#ab47bc', lineWidth: 1.5, priceLineVisible: false });
@@ -205,7 +257,7 @@
   // ---------- indicators ----------
   function sma(src, n) { const out = []; let s = 0; for (let i = 0; i < src.length; i++) { s += src[i].close; if (i >= n) s -= src[i - n].close; if (i >= n - 1) out.push({ time: src[i].time, value: s / n }); } return out; }
   function ema(src, n) { const out = []; const k = 2 / (n + 1); let e; for (let i = 0; i < src.length; i++) { e = i === 0 ? src[0].close : src[i].close * k + e * (1 - k); if (i >= n - 1) out.push({ time: src[i].time, value: e }); } return out; }
-  function boll(src, n = 20, m = 2) { const u = [], mid = [], l = []; for (let i = n - 1; i < src.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += src[j].close; const avg = s / n; let v = 0; for (let j = i - n + 1; j <= i; j++) v += (src[j].close - avg) ** 2; const sd = Math.sqrt(v / n); const t = src[i].time; u.push({ time: t, value: avg + m * sd }); mid.push({ time: t, value: avg }); l.push({ time: t, value: avg - m * sd }); } return [u, mid, l]; }
+  function boll(src, n = 20, m = 2) { const u = [], md = [], l = []; for (let i = n - 1; i < src.length; i++) { let s = 0; for (let j = i - n + 1; j <= i; j++) s += src[j].close; const avg = s / n; let v = 0; for (let j = i - n + 1; j <= i; j++) v += (src[j].close - avg) ** 2; const sd = Math.sqrt(v / n); const t = src[i].time; u.push({ time: t, value: avg + m * sd }); md.push({ time: t, value: avg }); l.push({ time: t, value: avg - m * sd }); } return [u, md, l]; }
   function rsi(src, n = 14) { const out = []; let g = 0, l = 0; for (let i = 1; i < src.length; i++) { const d = src[i].close - src[i - 1].close; const up = Math.max(d, 0), dn = Math.max(-d, 0); if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; out.push({ time: src[i].time, value: l === 0 ? 100 : 100 - 100 / (1 + g / l) }); } } else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; out.push({ time: src[i].time, value: l === 0 ? 100 : 100 - 100 / (1 + g / l) }); } } return out; }
 
   function drawIndicators() {
@@ -214,144 +266,147 @@
     if (indOn.bb) { const [u, m, l] = boll(candles); bbU.setData(u); bbM.setData(m); bbL.setData(l); }
     else { bbU.setData([]); bbM.setData([]); bbL.setData([]); }
     $('rsi').classList.toggle('on', indOn.rsi);
-    // pad with whitespace so RSI bar indices line up with the main chart when syncing
     if (indOn.rsi) { const r = rsi(candles); const pad = candles.slice(0, candles.length - r.length).map(c => ({ time: c.time })); rsiS.setData(pad.concat(r)); } else rsiS.setData([]);
   }
   let indTimer;
-  function drawIndicatorsSoon() { clearTimeout(indTimer); indTimer = setTimeout(drawIndicators, 250); }
+  const drawIndicatorsSoon = () => { clearTimeout(indTimer); indTimer = setTimeout(drawIndicators, 250); };
 
-  function setAllCandles() {
-    candleS.setData(candles);
-    volS.setData(candles.map(c => ({ time: c.time, value: c.volume, color: c.close >= c.open ? '#26a69a55' : '#ef535055' })));
-    drawIndicators();
-    chart.timeScale().scrollToRealTime();
+  function setAllCandles() { candleS.setData(candles); drawIndicators(); chart.timeScale().scrollToRealTime(); }
+  function pushPrice(p) {
+    // fold a new mid price into the current candle of the active timeframe
+    const step = TF_SEC[tf]; const t = Math.floor(Date.now() / 1000 / step) * step;
+    const last = candles[candles.length - 1]; if (!last) return;
+    let c;
+    if (t <= last.time) c = { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p) };
+    else { c = { time: t, open: last.close, high: Math.max(last.close, p), low: Math.min(last.close, p), close: p }; }
+    if (c.time === last.time) candles[candles.length - 1] = c; else { candles.push(c); if (candles.length > 2000) candles.shift(); }
+    candleS.update(c); drawIndicatorsSoon();
   }
-  function updateCandle(c) {
-    const last = candles[candles.length - 1];
-    if (last && c.time < last.time) return;
-    if (last && last.time === c.time) candles[candles.length - 1] = c; else { candles.push(c); if (candles.length > 1500) candles.shift(); }
-    candleS.update(c);
-    volS.update({ time: c.time, value: c.volume, color: c.close >= c.open ? '#26a69a55' : '#ef535055' });
-    drawIndicatorsSoon();
-  }
-
-  // ---------- market data: live (Binance public) with demo fallback ----------
-  let klineWS, tickWS, demoTimer, loadToken = 0;
-
-  function setStatus(mode, text) { const s = $('status'); s.className = 'status ' + mode; $('statusText').textContent = text; }
-
-  async function loadSymbol() {
-    const token = ++loadToken;
-    candles = []; candleS.setData([]); volS.setData([]);
-    if (klineWS) { klineWS.onclose = null; klineWS.close(); klineWS = null; }
-    if (!demo) {
-      try {
-        const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 6000);
-        const r = await fetch(`${REST}/klines?symbol=${symbol}&interval=${tf}&limit=1000`, { signal: ctrl.signal });
-        clearTimeout(to);
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        const rows = await r.json();
-        if (token !== loadToken) return;
-        candles = rows.map(k => ({ time: k[0] / 1000, open: +k[1], high: +k[2], low: +k[3], close: +k[4], volume: +k[5] }));
-        setAllCandles();
-        prices[symbol] = candles[candles.length - 1].close;
-        openKlineWS(token);
-        setStatus('live', 'Toos (Binance)');
-        afterPrice(symbol);
-        return;
-      } catch (e) {
-        if (token !== loadToken) return;
-        console.warn('Live data unavailable, switching to demo:', e.message);
-        startDemo();
-      }
-    }
-    // demo
-    candles = genDemoCandles(symbol, tf, 500);
-    setAllCandles();
-    prices[symbol] = candles[candles.length - 1].close;
-    afterPrice(symbol);
+  function calcChg(s) {
+    if (!candles.length) return;
+    const from = Date.now() / 1000 - 86400; const c0 = candles.find(c => c.time >= from) || candles[0];
+    chg24[s] = (mid[s] - c0.open) / c0.open * 100;
   }
 
-  function openKlineWS(token) {
-    klineWS = new WebSocket(`${WS}/ws/${symbol.toLowerCase()}@kline_${tf}`);
-    klineWS.onmessage = ev => {
-      if (token !== loadToken) return;
-      const k = JSON.parse(ev.data).k;
-      updateCandle({ time: k.t / 1000, open: +k.o, high: +k.h, low: +k.l, close: +k.c, volume: +k.v });
-      prices[symbol] = +k.c; afterPrice(symbol);
-    };
-    klineWS.onclose = () => { if (token === loadToken) setTimeout(() => { if (token === loadToken) openKlineWS(token); }, 3000); };
-  }
+  // ---------- data: Twelve Data (with key) or demo ----------
+  function setStatus(mode, text) { $('status').className = 'status ' + mode; $('statusText').textContent = text; }
 
-  function openTickerWS() {
-    const streams = SYMBOLS.map(s => s.toLowerCase() + '@miniTicker').join('/');
-    tickWS = new WebSocket(`${WS}/stream?streams=${streams}`);
-    tickWS.onmessage = ev => {
-      const d = JSON.parse(ev.data).data; const s = d.s;
-      dayOpen[s] = (+d.c - +d.o) / +d.o * 100;
-      if (s !== symbol) { prices[s] = +d.c; afterPrice(s); } else renderHeader();
-    };
-    tickWS.onclose = () => { if (!demo) setTimeout(openTickerWS, 3000); };
+  async function td(path, params) {
+    const q = new URLSearchParams({ ...params, apikey: apiKey });
+    const ctrl = new AbortController(); const to = setTimeout(() => ctrl.abort(), 10000);
+    try {
+      const r = await fetch(`${TD}/${path}?${q}`, { signal: ctrl.signal });
+      const j = await r.json();
+      if (j.status === 'error' || j.code >= 400) throw new Error(j.message || 'API error');
+      return j;
+    } finally { clearTimeout(to); }
   }
+  const parseTdTime = dt => Date.parse(dt.length <= 10 ? dt + 'T00:00:00Z' : dt.replace(' ', 'T') + 'Z') / 1000;
 
-  // Demo: deterministic random walk so the UI is usable offline / when the API is blocked.
-  const DEMO_BASE = { BTCUSDT: 97000, ETHUSDT: 3600, SOLUSDT: 230, BNBUSDT: 690, XRPUSDT: 2.3, DOGEUSDT: 0.42, ADAUSDT: 1.1, AVAXUSDT: 48 };
+  // Demo price generator: deterministic history + live random walk.
   function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
-  function genDemoCandles(sym, interval, n) {
+  function demoCandles(s, interval, n) {
     const step = TF_SEC[interval]; const now = Math.floor(Date.now() / 1000 / step) * step;
-    const r = rng([...sym + interval].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7));
-    const vol = 0.0012 * Math.sqrt(step / 60);
-    let p = DEMO_BASE[sym] * (0.9 + r() * 0.2); const out = [];
+    const r = rng([...s + interval].reduce((a, c) => a * 31 + c.charCodeAt(0) >>> 0, 7));
+    const v = 0.00018 * I(s).vol * Math.sqrt(step / 60);
+    let p = I(s).base * (0.97 + r() * 0.06); const out = [];
     for (let i = n - 1; i >= 0; i--) {
-      const o = p; const c = o * (1 + (r() - 0.5) * 2 * vol);
-      const h = Math.max(o, c) * (1 + r() * vol * 0.6), l = Math.min(o, c) * (1 - r() * vol * 0.6);
-      out.push({ time: now - i * step, open: o, high: h, low: l, close: c, volume: Math.round(100 + r() * 900) }); p = c;
+      const o = p, c = o * (1 + (r() - 0.5) * 2 * v);
+      out.push({ time: now - i * step, open: o, high: Math.max(o, c) * (1 + r() * v * 0.6), low: Math.min(o, c) * (1 - r() * v * 0.6), close: c }); p = c;
     }
-    // anchor the final close to the shared demo price so all timeframes agree
-    const target = prices[sym] || DEMO_BASE[sym]; const f = target / p;
-    return out.map(c => ({ ...c, open: c.open * f, high: c.high * f, low: c.low * f, close: c.close * f }));
+    const f = (mid[s] || I(s).base) / p; // end exactly at the shared demo price
+    return out.map(c => ({ time: c.time, open: c.open * f, high: c.high * f, low: c.low * f, close: c.close * f }));
   }
-  function startDemo() {
-    demo = true;
-    if (tickWS) { tickWS.onclose = null; tickWS.close(); }
-    setStatus('demo', 'Demo (xog la sameeyay — API lama gaari karo)');
-    SYMBOLS.forEach(s => { if (!prices[s]) prices[s] = DEMO_BASE[s]; dayOpen[s] = 0; });
-    clearInterval(demoTimer);
+
+  let loadToken = 0, demoTimer = null, pollActive = null, pollOthers = null;
+
+  function stopTimers() { clearInterval(demoTimer); clearInterval(pollActive); clearInterval(pollOthers); demoTimer = pollActive = pollOthers = null; }
+
+  function startDemo(reason) {
+    live = false; stopTimers();
+    setStatus('demo', reason || 'Demo (xog la sameeyay)');
+    SYMBOLS.forEach(s => { if (!mid[s]) mid[s] = I(s).base; });
     demoTimer = setInterval(() => {
       for (const s of SYMBOLS) {
-        prices[s] *= 1 + (Math.random() - 0.5) * 0.0016;
-        if (s === symbol && candles.length) {
-          const step = TF_SEC[tf]; const t = Math.floor(Date.now() / 1000 / step) * step;
-          const last = candles[candles.length - 1]; const p = prices[s];
-          const c = last.time === t ? { ...last, close: p, high: Math.max(last.high, p), low: Math.min(last.low, p), volume: last.volume + Math.random() * 5 }
-                                    : { time: t, open: last.close, high: Math.max(last.close, p), low: Math.min(last.close, p), close: p, volume: Math.random() * 50 };
-          updateCandle(c);
-          { const o0 = candles[Math.max(0, candles.length - Math.round(86400 / step))].open; dayOpen[s] = (p - o0) / o0 * 100; }
-        }
+        mid[s] *= 1 + (Math.random() - 0.5) * 0.00006 * I(s).vol;
+        if (s === symbol) { pushPrice(mid[s]); calcChg(s); }
         afterPrice(s);
       }
     }, 1000);
   }
 
-  // ---------- trading engine ----------
-  const posValue = p => { const px = prices[p.symbol] ?? p.entry; const pnl = (p.side === 'long' ? px - p.entry : p.entry - px) * p.qty; return { px, pnl, margin: p.entry * p.qty }; };
+  function startLivePolling() {
+    stopTimers();
+    pollActive = setInterval(async () => {
+      try { const j = await td('price', { symbol: I(symbol).td }); const p = +j.price; if (p > 0) { mid[symbol] = p; pushPrice(p); calcChg(symbol); afterPrice(symbol); } }
+      catch (e) { console.warn('price poll:', e.message); }
+    }, 20000);
+    const others = async () => {
+      const list = SYMBOLS.filter(s => s !== symbol || !mid[s]);
+      if (!list.length) return;
+      try {
+        const j = await td('price', { symbol: list.map(s => I(s).td).join(',') });
+        for (const s of list) { const v = list.length === 1 ? j : j[I(s).td]; if (v && +v.price > 0) { mid[s] = +v.price; afterPrice(s); } }
+      } catch (e) { console.warn('batch poll:', e.message); }
+    };
+    others();
+    pollOthers = setInterval(others, 180000);
+  }
 
-  function openPosition(side, sym, usdt, price, sl, tp) {
-    const qty = usdt / price;
-    acct.cash -= usdt;
-    const p = { id: acct.seq++, symbol: sym, side, qty, entry: price, sl: sl || null, tp: tp || null, opened: Date.now() };
+  async function loadSymbol() {
+    const token = ++loadToken;
+    applyPriceFormat();
+    candles = []; candleS.setData([]);
+    if (apiKey) {
+      try {
+        setStatus('', 'Xiriirinaya Twelve Data…');
+        const j = await td('time_series', { symbol: I(symbol).td, interval: TD_TF[tf], outputsize: 500, timezone: 'UTC', order: 'ASC' });
+        if (token !== loadToken) return;
+        candles = j.values.map(v => ({ time: parseTdTime(v.datetime), open: +v.open, high: +v.high, low: +v.low, close: +v.close }))
+          .filter((c, i, a) => i === 0 || c.time > a[i - 1].time);
+        if (!candles.length) throw new Error('xog ma jirto');
+        mid[symbol] = candles[candles.length - 1].close;
+        setAllCandles(); calcChg(symbol);
+        if (!live) { live = true; startLivePolling(); }
+        setStatus('live', 'Toos (Twelve Data)');
+        afterPrice(symbol); renderAll();
+        return;
+      } catch (e) {
+        if (token !== loadToken) return;
+        toast('Twelve Data: ' + e.message + ' — Demo ayaa la isticmaalayaa.');
+        startDemo('Demo (Twelve Data wuu fashilmay)');
+      }
+    } else if (!demoTimer) startDemo();
+    if (token !== loadToken) return;
+    candles = demoCandles(symbol, tf, 500);
+    mid[symbol] = candles[candles.length - 1].close;
+    setAllCandles(); calcChg(symbol); afterPrice(symbol); renderAll();
+  }
+
+  // ---------- trading engine ----------
+  function usage() {
+    let upnl = 0, used = 0;
+    for (const p of acct.positions) { upnl += posPnl(p).pnl; used += p.margin; }
+    const equity = acct.balance + upnl;
+    return { upnl, used, equity, free: equity - used, level: used ? equity / used * 100 : null };
+  }
+
+  function openPosition(side, s, lots, entry, sl, tp) {
+    const units = lots * I(s).cs;
+    const margin = notionalUsd(s, units, entry) / acct.leverage;
+    if (margin > usage().free + 1e-9) { toast(`Free margin kuma filna (${fmtUsd(margin)} ayaa loo baahan yahay).`); return null; }
+    const p = { id: acct.seq++, symbol: s, side, lots, units, entry, sl: sl || null, tp: tp || null, margin, opened: Date.now() };
     acct.positions.push(p);
-    toast(`${side === 'long' ? 'Long' : 'Short'} ${fmtQ(qty)} ${sym.replace('USDT', '')} @ ${fmtP(price)}`);
+    toast(`${side === 'long' ? 'BUY' : 'SELL'} ${fmtLots(lots)} ${pretty(s)} @ ${fmtP(s, entry)}`);
     return p;
   }
-  function closePosition(id, reason) {
+  function closePosition(id, reason, quiet) {
     const i = acct.positions.findIndex(p => p.id === id); if (i < 0) return;
-    const p = acct.positions[i]; const { px, pnl, margin } = posValue(p);
-    acct.cash += margin + pnl; acct.realized += pnl;
-    acct.positions.splice(i, 1);
-    acct.history.unshift({ symbol: p.symbol, side: p.side, qty: p.qty, entry: p.entry, exit: px, pnl, reason, closed: Date.now() });
-    if (acct.history.length > 200) acct.history.pop();
-    toast(`${reason}: ${p.symbol} ${pnl >= 0 ? '+' : ''}${fmtUsd(pnl)}`);
+    const p = acct.positions[i]; const { px, pnl, pips } = posPnl(p);
+    acct.balance += pnl; acct.positions.splice(i, 1);
+    acct.history.unshift({ symbol: p.symbol, side: p.side, lots: p.lots, entry: p.entry, exit: px, pips, pnl, reason, closed: Date.now() });
+    if (acct.history.length > 300) acct.history.pop();
+    if (!quiet) toast(`${reason}: ${pretty(p.symbol)} ${pnl >= 0 ? '+' : ''}${fmtUsd(pnl)}`);
   }
 
   function validateSlTp(side, ref, sl, tp) {
@@ -359,68 +414,75 @@
     if (tp && (side === 'long' ? tp <= ref : tp >= ref)) return `Take Profit-ku waa inuu ka ${side === 'long' ? 'sarreeyaa' : 'hooseeyaa'} qiimaha gelitaanka.`;
     return null;
   }
+  const pendName = o => `${o.side === 'long' ? 'BUY' : 'SELL'} ${(o.side === 'long') === o.above ? 'STOP' : 'LIMIT'}`;
 
   function submit(side) {
-    const usdt = parseFloat($('amount').value);
+    const lots = Math.round(parseFloat($('lots').value) * 100) / 100;
     const sl = parseFloat($('sl').value) || null, tp = parseFloat($('tp').value) || null;
-    const px = prices[symbol];
-    if (!px) return toast('Qiimaha weli lama helin.');
-    if (!(usdt > 0)) return toast('Geli cadad sax ah.');
-    if (usdt > acct.cash + 1e-9) return toast('Lacag kugu filan ma haysid.');
+    if (!mid[symbol]) return toast('Qiimaha weli lama helin.');
+    if (!(lots >= 0.01)) return toast('Lot-ka ugu yar waa 0.01.');
     if (orderType === 'market') {
-      const err = validateSlTp(side, px, sl, tp); if (err) return toast(err);
-      openPosition(side, symbol, usdt, px, sl, tp);
+      const entry = side === 'long' ? ask(symbol) : bid(symbol);
+      const err = validateSlTp(side, entry, sl, tp); if (err) return toast(err);
+      openPosition(side, symbol, lots, entry, sl, tp);
     } else {
-      const lp = parseFloat($('limitPrice').value);
-      if (!(lp > 0)) return toast('Geli qiimaha limit-ka.');
-      const err = validateSlTp(side, lp, sl, tp); if (err) return toast(err);
-      // Limit buy fills when price falls to lp; limit sell (short) fills when price rises to lp.
-      if (side === 'long' ? px <= lp : px >= lp) { openPosition(side, symbol, usdt, px, sl, tp); }
-      else {
-        acct.cash -= usdt; // reserve funds
-        acct.orders.push({ id: acct.seq++, symbol, side, usdt, price: lp, sl, tp, created: Date.now() });
-        toast(`Limit ${side === 'long' ? 'buy' : 'sell'} la dhigay @ ${fmtP(lp)}`);
-      }
+      const price = parseFloat($('pendPrice').value);
+      if (!(price > 0)) return toast('Geli qiimaha dalabka.');
+      const err = validateSlTp(side, price, sl, tp); if (err) return toast(err);
+      const ref = side === 'long' ? ask(symbol) : bid(symbol);
+      const o = { id: acct.seq++, symbol, side, lots, price, sl, tp, above: price > ref, created: Date.now() };
+      acct.orders.push(o);
+      toast(`${pendName(o)} ${fmtLots(lots)} ${pretty(symbol)} @ ${fmtP(symbol, price)}`);
     }
-    save(); renderAll();
+    save(); renderAll(true);
   }
+  function cancelOrder(id) { const i = acct.orders.findIndex(o => o.id === id); if (i < 0) return; acct.orders.splice(i, 1); save(); renderAll(true); toast('Dalabka waa la joojiyay.'); }
 
-  function cancelOrder(id) {
-    const i = acct.orders.findIndex(o => o.id === id); if (i < 0) return;
-    acct.cash += acct.orders[i].usdt; acct.orders.splice(i, 1); save(); renderAll(); toast('Dalabka waa la joojiyay.');
-  }
-
-  // Called on every price tick: fill limits, trigger SL/TP.
-  function afterPrice(sym) {
-    const px = prices[sym]; let changed = false;
+  // On every price update: fill pending orders, trigger SL/TP, enforce stop-out.
+  function afterPrice(s) {
+    if (!mid[s]) return;
+    let changed = false;
     for (const o of [...acct.orders]) {
-      if (o.symbol !== sym) continue;
-      if (o.side === 'long' ? px <= o.price : px >= o.price) {
+      if (o.symbol !== s) continue;
+      const px = o.side === 'long' ? ask(s) : bid(s);
+      if (o.above ? px >= o.price : px <= o.price) {
         acct.orders.splice(acct.orders.indexOf(o), 1);
-        acct.cash += o.usdt;
-        openPosition(o.side, o.symbol, o.usdt, o.price, o.sl, o.tp); changed = true;
+        if (!openPosition(o.side, s, o.lots, px, o.sl, o.tp)) toast(`${pendName(o)} #${o.id} waa la joojiyay: margin kuma filna.`);
+        changed = true;
       }
     }
     for (const p of [...acct.positions]) {
-      if (p.symbol !== sym) continue;
+      if (p.symbol !== s) continue;
+      const px = exitPx(p);
       if (p.sl && (p.side === 'long' ? px <= p.sl : px >= p.sl)) { closePosition(p.id, 'Stop Loss'); changed = true; }
       else if (p.tp && (p.side === 'long' ? px >= p.tp : px <= p.tp)) { closePosition(p.id, 'Take Profit'); changed = true; }
     }
+    let u = usage();
+    if (u.level != null && u.level < STOP_OUT) {
+      while (acct.positions.length && (u = usage()).level != null && u.level < STOP_OUT) {
+        const worst = acct.positions.reduce((a, b) => posPnl(a).pnl < posPnl(b).pnl ? a : b);
+        closePosition(worst.id, 'Stop out', true);
+      }
+      toast('STOP OUT: margin level wuxuu ka hooseeyay 50% — booska waa la xiray.');
+      changed = true;
+    }
+    // negative balance protection: a price gap can't leave you owing money
+    if (acct.balance < 0 && !acct.positions.length) { acct.balance = 0; changed = true; toast('Balance-ku wuxuu ka hooseeyay 0 — waxaa lagu celiyay $0 (negative balance protection).'); }
     if (changed) save();
     scheduleRender(changed);
   }
 
-  // ---------- price lines on chart ----------
+  // ---------- chart price lines ----------
   let priceLines = [];
   function drawPriceLines() {
     priceLines.forEach(l => candleS.removePriceLine(l)); priceLines = [];
     const add = (price, color, title, style = 0) => priceLines.push(candleS.createPriceLine({ price, color, lineWidth: 1, lineStyle: style, axisLabelVisible: true, title }));
     for (const p of acct.positions.filter(p => p.symbol === symbol)) {
-      add(p.entry, p.side === 'long' ? '#26a69a' : '#ef5350', `${p.side.toUpperCase()} #${p.id}`);
+      add(p.entry, p.side === 'long' ? '#26a69a' : '#ef5350', `${p.side === 'long' ? 'BUY' : 'SELL'} ${fmtLots(p.lots)} #${p.id}`);
       if (p.sl) add(p.sl, '#ef5350', `SL #${p.id}`, 2);
       if (p.tp) add(p.tp, '#26a69a', `TP #${p.id}`, 2);
     }
-    for (const o of acct.orders.filter(o => o.symbol === symbol)) add(o.price, '#f0b90b', `LIMIT ${o.side === 'long' ? 'BUY' : 'SELL'} #${o.id}`, 1);
+    for (const o of acct.orders.filter(o => o.symbol === symbol)) add(o.price, '#f0b90b', `${pendName(o)} #${o.id}`, 1);
   }
 
   // ---------- rendering ----------
@@ -428,49 +490,57 @@
   function scheduleRender(struct) { structural = structural || struct; if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; const s = structural; structural = false; renderAll(s); }); }
 
   function renderHeader() {
-    const px = prices[symbol]; $('lastPrice').textContent = fmtP(px);
-    const c = dayOpen[symbol]; const el = $('chg');
+    const px = mid[symbol]; $('lastPrice').textContent = fmtP(symbol, px);
+    const c = chg24[symbol]; const el = $('chg');
     el.textContent = c == null ? '' : (c >= 0 ? '+' : '') + c.toFixed(2) + '% (24h)'; el.className = 'chg ' + cls(c || 0);
-    document.title = `${fmtP(px)} ${symbol} — Walaqaye Trade`;
+    document.title = `${fmtP(symbol, px)} ${pretty(symbol)} — Walaqaye Trade`;
+    $('bidTxt').textContent = fmtP(symbol, bid(symbol)); $('askTxt').textContent = fmtP(symbol, ask(symbol));
   }
-
+  function renderCalc() {
+    const lots = parseFloat($('lots').value) || 0, units = lots * I(symbol).cs, px = mid[symbol] || I(symbol).base;
+    $('cUnits').textContent = symbol === 'XAUUSD' ? `${units.toLocaleString('en-US')} oz` : `${units.toLocaleString('en-US')} ${symbol.slice(0, 3)}`;
+    $('cMargin').textContent = fmtUsd(notionalUsd(symbol, units, px) / acct.leverage);
+    $('cPip').textContent = `${fmtUsd(pipValue(symbol, units, px))} (${I(symbol).pip})`;
+    $('cSpread').textContent = `${I(symbol).spread} pip`;
+  }
   function renderAccount() {
-    let upnl = 0, margin = 0, reserved = 0;
-    for (const p of acct.positions) { const v = posValue(p); upnl += v.pnl; margin += v.margin; }
-    for (const o of acct.orders) reserved += o.usdt;
-    $('cash').textContent = fmtUsd(acct.cash);
-    $('equity').textContent = fmtUsd(acct.cash + margin + reserved + upnl);
-    $('upnl').textContent = fmtUsd(upnl); $('upnl').className = cls(upnl);
-    $('rpnl').textContent = fmtUsd(acct.realized); $('rpnl').className = cls(acct.realized);
+    const u = usage();
+    $('balance').textContent = fmtUsd(acct.balance);
+    $('equity').textContent = fmtUsd(u.equity);
+    $('upnl').textContent = fmtUsd(u.upnl); $('upnl').className = cls(u.upnl);
+    $('margin').textContent = fmtUsd(u.used);
+    $('free').textContent = fmtUsd(u.free);
+    $('mlevel').textContent = u.level == null ? '—' : u.level.toFixed(0) + '%';
+    $('mlevel').className = u.level != null && u.level < 100 ? 'down' : '';
   }
-
   function renderTab() {
     const body = $('tabbody'); let html = '';
+    const sideTd = side => `<td class="${side === 'long' ? 'up' : 'down'}">${side === 'long' ? 'BUY' : 'SELL'}</td>`;
     if (tab === 'pos') {
       if (!acct.positions.length) html = '<div class="empty">Ma jiro boos furan.</div>';
-      else html = '<table><tr><th>Lacagta</th><th>Dhinac</th><th>Cadad</th><th>Gelitaan</th><th>Qiimaha hadda</th><th>SL</th><th>TP</th><th>P&amp;L</th><th></th></tr>' +
-        acct.positions.map(p => { const { px, pnl, margin } = posValue(p); return `<tr><td><a href="#" data-goto="${p.symbol}" style="color:inherit">${p.symbol}</a></td><td class="${p.side === 'long' ? 'up' : 'down'}">${p.side.toUpperCase()}</td><td>${fmtQ(p.qty)}</td><td>${fmtP(p.entry)}</td><td>${fmtP(px)}</td><td>${p.sl ? fmtP(p.sl) : '—'}</td><td>${p.tp ? fmtP(p.tp) : '—'}</td><td class="${cls(pnl)}">${fmtUsd(pnl)} (${(pnl / margin * 100).toFixed(2)}%)</td><td><button data-close="${p.id}">Xir</button></td></tr>`; }).join('') + '</table>';
+      else html = '<table><tr><th>Lacagta</th><th>Dhinac</th><th>Lot</th><th>Gelitaan</th><th>Qiimaha hadda</th><th>SL</th><th>TP</th><th>Pips</th><th>P&amp;L</th><th></th></tr>' +
+        acct.positions.map(p => { const { px, pnl, pips } = posPnl(p); const s = p.symbol; return `<tr><td><a href="#" data-goto="${s}" style="color:inherit">${pretty(s)}</a></td>${sideTd(p.side)}<td>${fmtLots(p.lots)}</td><td>${fmtP(s, p.entry)}</td><td>${fmtP(s, px)}</td><td>${p.sl ? fmtP(s, p.sl) : '—'}</td><td>${p.tp ? fmtP(s, p.tp) : '—'}</td><td class="${cls(pips)}">${pips.toFixed(1)}</td><td class="${cls(pnl)}">${fmtUsd(pnl)}</td><td><button data-close="${p.id}">Xir</button></td></tr>`; }).join('') + '</table>';
     } else if (tab === 'ord') {
       if (!acct.orders.length) html = '<div class="empty">Ma jiro dalab sugaya.</div>';
-      else html = '<table><tr><th>Lacagta</th><th>Nooca</th><th>Qiimaha</th><th>USDT</th><th>Qiimaha hadda</th><th>SL</th><th>TP</th><th></th></tr>' +
-        acct.orders.map(o => `<tr><td>${o.symbol}</td><td class="${o.side === 'long' ? 'up' : 'down'}">LIMIT ${o.side === 'long' ? 'BUY' : 'SELL'}</td><td>${fmtP(o.price)}</td><td>${fmtUsd(o.usdt)}</td><td>${fmtP(prices[o.symbol])}</td><td>${o.sl ? fmtP(o.sl) : '—'}</td><td>${o.tp ? fmtP(o.tp) : '—'}</td><td><button data-cancel="${o.id}">Jooji</button></td></tr>`).join('') + '</table>';
+      else html = '<table><tr><th>Lacagta</th><th>Nooca</th><th>Lot</th><th>Qiimaha</th><th>Qiimaha hadda</th><th>SL</th><th>TP</th><th></th></tr>' +
+        acct.orders.map(o => { const s = o.symbol; return `<tr><td>${pretty(s)}</td><td class="${o.side === 'long' ? 'up' : 'down'}">${pendName(o)}</td><td>${fmtLots(o.lots)}</td><td>${fmtP(s, o.price)}</td><td>${fmtP(s, mid[s])}</td><td>${o.sl ? fmtP(s, o.sl) : '—'}</td><td>${o.tp ? fmtP(s, o.tp) : '—'}</td><td><button data-cancel="${o.id}">Jooji</button></td></tr>`; }).join('') + '</table>';
     } else {
       if (!acct.history.length) html = '<div class="empty">Weli wax ganacsi ah lama xirin.</div>';
-      else html = '<table><tr><th>Waqti</th><th>Lacagta</th><th>Dhinac</th><th>Cadad</th><th>Gelitaan</th><th>Bixitaan</th><th>Sabab</th><th>P&amp;L</th></tr>' +
-        acct.history.map(h => `<tr><td>${new Date(h.closed).toLocaleString()}</td><td>${h.symbol}</td><td class="${h.side === 'long' ? 'up' : 'down'}">${h.side.toUpperCase()}</td><td>${fmtQ(h.qty)}</td><td>${fmtP(h.entry)}</td><td>${fmtP(h.exit)}</td><td>${h.reason}</td><td class="${cls(h.pnl)}">${fmtUsd(h.pnl)}</td></tr>`).join('') + '</table>';
+      else html = '<table><tr><th>Waqti</th><th>Lacagta</th><th>Dhinac</th><th>Lot</th><th>Gelitaan</th><th>Bixitaan</th><th>Pips</th><th>Sabab</th><th>P&amp;L</th></tr>' +
+        acct.history.map(h => `<tr><td>${new Date(h.closed).toLocaleString()}</td><td>${pretty(h.symbol)}</td>${sideTd(h.side)}<td>${fmtLots(h.lots)}</td><td>${fmtP(h.symbol, h.entry)}</td><td>${fmtP(h.symbol, h.exit)}</td><td class="${cls(h.pips)}">${h.pips.toFixed(1)}</td><td>${h.reason}</td><td class="${cls(h.pnl)}">${fmtUsd(h.pnl)}</td></tr>`).join('') + '</table>';
     }
     body.innerHTML = html;
   }
-
   function renderAll(struct = true) {
-    renderHeader(); renderAccount(); renderTab();
+    if (mid[symbol]) { renderHeader(); renderCalc(); }
+    renderAccount(); renderTab();
     if (struct) drawPriceLines();
   }
 
   // ---------- UI wiring ----------
-  SYMBOLS.forEach(s => $('symbol').add(new Option(s.replace('USDT', ' / USDT'), s)));
+  SYMBOLS.forEach(s => $('symbol').add(new Option(`${pretty(s)} · ${I(s).name}`, s)));
   $('symbol').value = symbol;
-  $('symbol').onchange = e => { symbol = e.target.value; savePrefs(); $('limitPrice').value = ''; loadSymbol().then(() => renderAll()); };
+  $('symbol').onchange = e => { symbol = e.target.value; savePrefs(); $('pendPrice').value = ''; loadSymbol(); };
 
   TFS.forEach(t => { const b = document.createElement('button'); b.textContent = t; b.dataset.tf = t; if (t === tf) b.className = 'on'; $('tf').appendChild(b); });
   $('tf').onclick = e => { const t = e.target.dataset.tf; if (!t || t === tf) return; tf = t; savePrefs(); [...$('tf').children].forEach(b => b.classList.toggle('on', b.dataset.tf === tf)); loadSymbol(); };
@@ -478,23 +548,51 @@
   [...$('ind').children].forEach(b => b.classList.toggle('on', !!indOn[b.dataset.ind]));
   $('ind').onclick = e => { const k = e.target.dataset.ind; if (!k) return; indOn[k] = !indOn[k]; e.target.classList.toggle('on', indOn[k]); savePrefs(); drawIndicators(); };
 
-  $('otype').onclick = e => { const t = e.target.dataset.t; if (!t) return; orderType = t; [...$('otype').children].forEach(b => b.classList.toggle('on', b.dataset.t === t)); $('limitBox').style.display = t === 'limit' ? '' : 'none'; if (t === 'limit' && !$('limitPrice').value && prices[symbol]) $('limitPrice').value = +prices[symbol].toFixed(decimals(prices[symbol])); };
-  document.querySelector('.pct').onclick = e => { const p = e.target.dataset.p; if (p) $('amount').value = Math.floor(acct.cash * p / 100 * 100) / 100; };
+  $('otype').onclick = e => {
+    const t = e.target.dataset.t; if (!t) return; orderType = t;
+    [...$('otype').children].forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    $('pendBox').style.display = t === 'pending' ? '' : 'none';
+    if (t === 'pending' && !$('pendPrice').value && mid[symbol]) $('pendPrice').value = mid[symbol].toFixed(I(symbol).dp);
+  };
+  document.querySelector('.pct').onclick = e => { const l = e.target.dataset.l; if (l) { $('lots').value = (+l).toFixed(2); renderCalc(); } };
+  $('lots').oninput = renderCalc;
   $('buyBtn').onclick = () => submit('long');
   $('sellBtn').onclick = () => submit('short');
+
+  $('leverage').value = String(acct.leverage);
+  $('leverage').onchange = e => {
+    if (acct.positions.length) { e.target.value = String(acct.leverage); return toast('Xir booska furan ka hor intaadan beddelin leverage-ka.'); }
+    acct.leverage = +e.target.value; save(); renderAll(false);
+  };
+
   let resetArmed = 0;
-  $('reset').onclick = () => { const b = $('reset'); if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); b.textContent = 'Mar kale guji si aad u xaqiijiso'; b.style.borderColor = '#ef5350'; setTimeout(() => { if (Date.now() - resetArmed >= 4000) { b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = ''; } }, 4100); return; } resetArmed = 0; b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = ''; acct = { cash: START_CASH, realized: 0, positions: [], orders: [], history: [], seq: 1 }; save(); renderAll(); toast('Akoonka waa dib loo bilaabay.'); };
+  $('reset').onclick = () => {
+    const b = $('reset');
+    if (Date.now() - resetArmed > 4000) {
+      resetArmed = Date.now(); b.textContent = 'Mar kale guji si aad u xaqiijiso'; b.style.borderColor = '#ef5350';
+      setTimeout(() => { if (Date.now() - resetArmed >= 4000) { b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = ''; } }, 4100);
+      return;
+    }
+    resetArmed = 0; b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = '';
+    const lev = acct.leverage; acct = newAcct(); acct.leverage = lev; save(); renderAll(true); toast('Akoonka waa dib loo bilaabay.');
+  };
+
+  $('apikey').value = apiKey ? '••••••••' : '';
+  $('saveKey').onclick = () => {
+    const v = $('apikey').value.trim(); if (!v || v.startsWith('•')) return toast('Geli API key.');
+    apiKey = v; ls.set(STORE + '-key', v); $('apikey').value = '••••••••'; live = false; stopTimers(); loadSymbol();
+  };
+  $('clearKey').onclick = () => { apiKey = ''; ls.del(STORE + '-key'); $('apikey').value = ''; live = false; stopTimers(); loadSymbol(); toast('Key-ga waa la tirtiray.'); };
+
   $('tabs').onclick = e => { const t = e.target.dataset.tab; if (!t) return; tab = t; [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === t)); renderTab(); };
   $('tabbody').onclick = e => {
     const c = e.target.dataset.close, x = e.target.dataset.cancel, g = e.target.dataset.goto;
-    if (c) { closePosition(+c, 'Gacan ku xir'); save(); renderAll(); }
+    if (c) { closePosition(+c, 'Gacan ku xir'); save(); renderAll(true); }
     if (x) cancelOrder(+x);
     if (g) { e.preventDefault(); $('symbol').value = g; $('symbol').onchange({ target: $('symbol') }); }
   };
 
-  // ---------- go ----------
-  openTickerWS();
-  loadSymbol().then(() => renderAll());
+  loadSymbol();
 })();
 </script>
 </body>
