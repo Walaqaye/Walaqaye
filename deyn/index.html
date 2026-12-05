@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Buugga Deynta</title>
+<title>Cakaara Store · Deynta</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -90,7 +90,7 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
 <body>
 <header class="top band">
   <div class="hd">
-    <div><h1>Buugga Deynta</h1><p>Diiwaanka deynta maalinlaha ah ee dukaanka</p></div>
+    <div><h1>Cakaara Store</h1><p>Buugga deynta maalinlaha ah · Dharka jumlada</p></div>
     <div class="st" id="st" role="status">Furaya…</div>
   </div>
   <div class="stats">
@@ -111,7 +111,7 @@ dialog .bt{display:flex;gap:8px;justify-content:flex-end}
         <button type="button" class="d" id="tD" aria-pressed="true">Deyn</button>
         <button type="button" class="p" id="tP" aria-pressed="false">Bixin</button>
       </div>
-      <label>Alaabta<input id="eT" placeholder="tusaale: 2 kg sonkor"></label>
+      <label>Alaabta<input id="eT" placeholder="tusaale: 20 xabo shaati, 1 bandal surwaal"></label>
       <label>Lacagta<input id="eA" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></label>
       <label>Taariikhda<input id="eD" type="date" required></label>
       <button class="go full" type="submit">Ku dar</button>
@@ -369,7 +369,7 @@ $('csv').onclick = async () => {
   try {
     const dl = await (window.claude && claude.use ? claude.use('downloads') : null);
     if (!dl) throw 0;
-    await dl.save({filename:'buugga-deynta-'+dk(Date.now())+'.csv', data:csv()});
+    await dl.save({filename:'cakaara-store-deynta-'+dk(Date.now())+'.csv', data:csv()});
   } catch(e) { toast('Soo dejintu ma shaqayn; isticmaal "Koobi garee"'); }
 };
 
