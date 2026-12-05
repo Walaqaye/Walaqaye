@@ -148,7 +148,7 @@
   const STORE = 'walaqaye-paper-v1';
 
   // ---------- state ----------
-  const prefs = JSON.parse(localStorage.getItem(STORE + '-prefs') || '{}');
+  let prefs = {}; try { prefs = JSON.parse(localStorage.getItem(STORE + '-prefs') || '{}') || {}; } catch {}
   let symbol = SYMBOLS.includes(prefs.symbol) ? prefs.symbol : 'BTCUSDT';
   let tf = TFS.includes(prefs.tf) ? prefs.tf : '1h';
   const indOn = Object.assign({ sma: true, ema: false, bb: false, rsi: false }, prefs.ind || {});
@@ -164,8 +164,8 @@
     try { const a = JSON.parse(localStorage.getItem(STORE)); if (a && typeof a.cash === 'number') return a; } catch {}
     return { cash: START_CASH, realized: 0, positions: [], orders: [], history: [], seq: 1 };
   }
-  function save() { localStorage.setItem(STORE, JSON.stringify(acct)); }
-  function savePrefs() { localStorage.setItem(STORE + '-prefs', JSON.stringify({ symbol, tf, ind: indOn })); }
+  function save() { try { localStorage.setItem(STORE, JSON.stringify(acct)); } catch {} }
+  function savePrefs() { try { localStorage.setItem(STORE + '-prefs', JSON.stringify({ symbol, tf, ind: indOn })); } catch {} }
 
   // ---------- formatting ----------
   const fmtUsd = v => (v < 0 ? '-$' : '$') + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -482,7 +482,8 @@
   document.querySelector('.pct').onclick = e => { const p = e.target.dataset.p; if (p) $('amount').value = Math.floor(acct.cash * p / 100 * 100) / 100; };
   $('buyBtn').onclick = () => submit('long');
   $('sellBtn').onclick = () => submit('short');
-  $('reset').onclick = () => { if (!confirm('Akoonka dib ma u bilaabaysaa? Dhammaan booska iyo taariikhda waa la tirtirayaa.')) return; acct = { cash: START_CASH, realized: 0, positions: [], orders: [], history: [], seq: 1 }; save(); renderAll(); toast('Akoonka waa dib loo bilaabay.'); };
+  let resetArmed = 0;
+  $('reset').onclick = () => { const b = $('reset'); if (Date.now() - resetArmed > 4000) { resetArmed = Date.now(); b.textContent = 'Mar kale guji si aad u xaqiijiso'; b.style.borderColor = '#ef5350'; setTimeout(() => { if (Date.now() - resetArmed >= 4000) { b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = ''; } }, 4100); return; } resetArmed = 0; b.textContent = 'Dib u bilow ($10,000)'; b.style.borderColor = ''; acct = { cash: START_CASH, realized: 0, positions: [], orders: [], history: [], seq: 1 }; save(); renderAll(); toast('Akoonka waa dib loo bilaabay.'); };
   $('tabs').onclick = e => { const t = e.target.dataset.tab; if (!t) return; tab = t; [...$('tabs').children].forEach(b => b.classList.toggle('on', b.dataset.tab === t)); renderTab(); };
   $('tabbody').onclick = e => {
     const c = e.target.dataset.close, x = e.target.dataset.cancel, g = e.target.dataset.goto;
