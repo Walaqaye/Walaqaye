@@ -42,12 +42,20 @@
   .seg input{display:none}.seg input:checked+span{color:var(--pri);font-weight:700}
   .toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#222;color:#fff;padding:9px 14px;border-radius:8px;font-size:14px;opacity:0;transition:.25s;pointer-events:none}
   .toast.on{opacity:1}
+  .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+  .modal.on{display:flex}
+  .modal .box{background:#fff;border-radius:12px;padding:18px;max-width:380px;width:100%}
+  .modal .box p{margin:0 0 12px}
+  .mrow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+  #sync{float:right;font-size:12px;opacity:.9}
+  .note{background:var(--warn2);color:var(--warn);padding:8px 10px;border-radius:8px;font-size:13px;margin-bottom:10px;display:none}
 </style>
 </head>
 <body>
-<header><h1 id="shopName">Dukaanka Cakaarada</h1><small id="today"></small></header>
+<header><h1 id="shopName">Dukaanka Cakaarada</h1><small id="today"></small><small id="sync"></small></header>
 
 <main>
+<div class="note" id="localNote"></div>
 <!-- GUUD -->
 <section id="s-home" class="on">
   <div class="stats">
@@ -153,7 +161,7 @@
   </div>
   <div class="card">
     <h2>Kayd-dambe (Backup)</h2>
-    <p class="empty">Xogta waxay ku kaydsan tahay browser-kan oo keliya. Haddii taleefanka lumo ama browser-ka la nadiifiyo, xogtu way lumaysaa. Soo deji backup toddobaad kasta.</p>
+    <p class="empty">Xogta waxaa si toos ah loogu kaydiyaa akoonkaaga. Backup-ku waa nuqul dheeri ah oo aad gacanta ku hayso.</p>
     <button class="btn" onclick="exportData()">⬇️ Soo deji backup</button>
     <label class="btn ghost" style="display:inline-block">⬆️ Soo celi backup<input type="file" accept=".json" style="display:none" onchange="importData(event)"></label>
     <button class="btn ghost" onclick="exportCSV()">📄 Iibka u dhoofi CSV (Excel)</button>
@@ -174,25 +182,103 @@
   <button data-s="set">⚙️<br>Dejin</button>
 </nav>
 <div class="toast" id="toast"></div>
+<div class="modal" id="modal"><div class="box"><p id="mMsg"></p><div class="mrow"><button class="btn ghost" id="mNo">Maya</button><button class="btn" id="mYes">Haa</button></div></div></div>
+<div class="modal on" id="loading"><div class="box"><p id="loadMsg">Xogta ayaa la soo rarayaa…</p><div class="mrow" id="loadBtns"></div></div></div>
 
 <script>
+{
 const KEY='cakaara-store-v1';
-let S=load();
+const blank=()=>({products:[],sales:[],payments:[],expenses:[],settings:{shop:'Dukaanka Cakaarada',cur:'$'}});
+let S=blank();
 let cart=[];
-
-function load(){
-  try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.products)return d;}catch(e){}
-  return {products:[],sales:[],payments:[],expenses:[],settings:{shop:'Dukaanka Cakaarada',cur:'$'}};
-}
-function save(){localStorage.setItem(KEY,JSON.stringify(S));}
+let MODE='loading',DB=null,UID=null;
+const $=id=>document.getElementById(id);
+const clone=o=>JSON.parse(JSON.stringify(o));
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const r2=n=>Math.round((+n||0)*100)/100;
 const money=n=>S.settings.cur+r2(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const daysTo=d=>Math.round((new Date(d+'T00:00:00')-new Date(todayStr()+'T00:00:00'))/864e5);
-function toast(m){const t=document.getElementById('toast');t.textContent=m;t.classList.add('on');setTimeout(()=>t.classList.remove('on'),1800);}
-const $=id=>document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),2200);}
+function normalize(d){const b=blank();return{products:d.products||[],sales:d.sales||[],payments:d.payments||[],expenses:d.expenses||[],settings:Object.assign(b.settings,d.settings||{})};}
+
+/* In-page confirm dialog */
+function ask(msg,yes='Haa',no='Maya'){
+  return new Promise(res=>{
+    $('mMsg').textContent=msg;$('mYes').textContent=yes;$('mNo').textContent=no;$('modal').classList.add('on');
+    const done=v=>{$('modal').classList.remove('on');$('mYes').onclick=$('mNo').onclick=null;res(v);};
+    $('mYes').onclick=()=>done(true);$('mNo').onclick=()=>done(false);
+  });
+}
+
+/* ---------- Storage ---------- */
+function lsGet(){try{return JSON.parse(localStorage.getItem(KEY));}catch(e){return null;}}
+function lsSet(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+const metaRef=()=>DB.doc('data/users/'+UID+'/store');
+const dayRef=d=>metaRef().collection('days').doc(d);
+const pending={},busy={};let syncErr=null;
+function syncLabel(){
+  const n=Object.keys(pending).length+Object.values(busy).filter(Boolean).length;
+  $('sync').textContent=MODE!=='db'?'⚠ Browser-kan oo keliya':syncErr?'⚠ Lama kaydin':n?'Kaydinaya…':'✓ La kaydiyay';
+}
+function put(ref,data){pending[ref.path]={ref,data:clone(data)};if(!busy[ref.path])flush(ref.path);syncLabel();}
+async function flush(p){
+  busy[p]=true;
+  while(pending[p]){
+    const {ref,data}=pending[p];delete pending[p];
+    try{await ref.set(data);syncErr=null;}
+    catch(e){
+      if(e&&e.code==='unavailable'){await new Promise(r=>setTimeout(r,1500+Math.random()*1000));try{await ref.set(data);syncErr=null;continue;}catch(e2){e=e2;}}
+      syncErr=e;
+      toast(e&&e.code==='quota_exceeded'?'Kaydku wuu buuxsamay — soo deji backup, kadibna ila soo xiriir':'Lama kaydin: '+((e&&(e.code||e.message))||e));
+    }
+  }
+  busy[p]=false;syncLabel();
+}
+function save(days=[]){
+  lsSet();
+  if(MODE!=='db')return;
+  put(metaRef(),{products:S.products,payments:S.payments,expenses:S.expenses,settings:S.settings});
+  [...new Set(days)].forEach(d=>put(dayRef(d),{sales:S.sales.filter(s=>s.date===d)}));
+}
+const allDates=()=>S.sales.map(s=>s.date);
+window.addEventListener('beforeunload',e=>{if(Object.keys(pending).length||Object.values(busy).some(Boolean)){e.preventDefault();e.returnValue='';}});
+
+function startLocal(msg){
+  if(MODE!=='loading')return;
+  MODE='local';
+  const d=lsGet();if(d&&d.products)S=normalize(d);
+  $('localNote').textContent=msg;$('localNote').style.display='block';
+  $('loading').classList.remove('on');renderAll();
+}
+async function init(){
+  const timer=setTimeout(()=>{
+    if(MODE!=='loading')return;
+    $('loadMsg').textContent='Kaydka lama gaari karo hadda. Hubi internet-ka oo sug, ama ku shaqee browser-kan oo keliya.';
+    $('loadBtns').innerHTML='<button class="btn ghost" id="goLocal">Ku shaqee browser-ka</button>';
+    $('goLocal').onclick=()=>startLocal('Kaydka joogtada ah lama gaarin — xogta maanta waxay ku jirtaa browser-kan oo keliya. Dib u fur bogga marka internet-ku yimaado.');
+  },10000);
+  try{
+    if(!window.claude||!window.claude.use){clearTimeout(timer);return startLocal('Boggan wuxuu ka furan yahay meel aan kayd joogto ah lahayn — xogtu waxay ku jirtaa browser-kan oo keliya. Soo deji backup marar badan.');}
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    const id=user?await user.id():null;
+    if(!db||!id){clearTimeout(timer);return startLocal('Kaydka joogtada ah lama heli karo (ma gashay akoonkaaga?). Xogtu waxay ku jirtaa browser-kan oo keliya.');}
+    DB=db;UID=id;
+    const [m,days]=await Promise.all([metaRef().get(),metaRef().collection('days').get()]);
+    if(MODE!=='loading')return;
+    clearTimeout(timer);MODE='db';
+    if(m.exists){
+      const d=clone(m.data());S=normalize(d);
+      days.docs.forEach(x=>{const v=x.data();(v&&v.sales||[]).forEach(s=>S.sales.push(clone(s)));});
+      lsSet();
+    }else{
+      const local=lsGet();
+      if(local&&local.products&&(local.products.length||(local.sales||[]).length)){S=normalize(local);save(allDates());toast('Xogtii browser-ka waa loo wareejiyay kaydka');}
+    }
+    $('loading').classList.remove('on');renderAll();syncLabel();
+  }catch(e){clearTimeout(timer);startLocal('Khalad ayaa dhacay markii xogta la soo rarayay ('+((e&&(e.code||e.message))||e)+'). Xogtu waxay ku jirtaa browser-kan oo keliya.');}
+}
 
 /* Nav */
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
@@ -202,12 +288,12 @@ document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
 });
 
 /* Products */
-function saveProduct(){
+async function saveProduct(){
   const name=$('pName').value.trim();
   if(!name)return toast('Qor magaca alaabta');
   const p={id:$('pId').value||uid(),name,cat:$('pCat').value.trim(),buy:r2($('pBuy').value),sell:r2($('pSell').value),
     qty:Math.max(0,parseInt($('pQty').value)||0),min:Math.max(0,parseInt($('pMin').value)||0),exp:$('pExp').value};
-  if(p.sell<p.buy&&!confirm('Qiimaha iibku wuu ka yar yahay qiimaha iibsiga. Sii wad?'))return;
+  if(p.sell<p.buy&&!await ask('Qiimaha iibku wuu ka yar yahay qiimaha iibsiga. Sii wad?'))return;
   const dup=S.products.find(x=>x.name.toLowerCase()===name.toLowerCase()&&x.id!==p.id&&(x.exp||'')===(p.exp||''));
   if(dup)return toast('Alaabtan horay ayay u jirtaa — wax ka beddel');
   const i=S.products.findIndex(x=>x.id===p.id);
@@ -220,9 +306,9 @@ function editProduct(id){
   $('pQty').value=p.qty;$('pMin').value=p.min;$('pExp').value=p.exp||'';$('prodFormTitle').textContent='Wax ka beddel: '+p.name;
   window.scrollTo(0,0);
 }
-function delProduct(id){
+async function delProduct(id){
   const p=S.products.find(x=>x.id===id);
-  if(!p||!confirm('Tirtir "'+p.name+'"? Iibyadii hore way sii jiri doonaan.'))return;
+  if(!p||!await ask('Tirtir "'+p.name+'"? Iibyadii hore way sii jiri doonaan.','Tirtir'))return;
   S.products=S.products.filter(x=>x.id!==id);save();renderAll();
 }
 function clearProductForm(){['pId','pName','pCat','pBuy','pSell','pQty','pExp'].forEach(i=>$(i).value='');$('pMin').value=5;$('prodFormTitle').textContent='Alaab cusub';}
@@ -232,7 +318,7 @@ function expTag(p){
   if(d<0)return '<span class="tag bad">Dhacay</span>';
   if(d<=30)return '<span class="tag bad">'+d+' maalmood</span>';
   if(d<=90)return '<span class="tag warn">'+d+' maalmood</span>';
-  return '<span class="tag ok">'+p.exp+'</span>';
+  return '<span class="tag ok">'+esc(p.exp)+'</span>';
 }
 function renderStock(){
   const f=$('stockFilter').value.toLowerCase();
@@ -242,62 +328,66 @@ function renderStock(){
     list.map(p=>`<tr><td>${esc(p.name)}<br><small style="color:var(--mut)">${esc(p.cat)}</small></td>
       <td class="n">${p.qty} ${p.qty<=p.min?'<span class="tag warn">yar</span>':''}</td>
       <td class="n">${money(p.buy)}</td><td class="n">${money(p.sell)}</td><td>${expTag(p)}</td>
-      <td style="white-space:nowrap"><button class="btn sm ghost" onclick="editProduct('${p.id}')">✏️</button> <button class="btn sm red" onclick="delProduct('${p.id}')">🗑</button></td></tr>`).join('')+'</table>'
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-edit="${esc(p.id)}">✏️</button> <button class="btn sm red" data-del="${esc(p.id)}">🗑</button></td></tr>`).join('')+'</table>'
     :'<p class="empty">Weli alaab lama gelin.</p>';
 }
+$('stockList').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.edit)editProduct(b.dataset.edit);if(b.dataset.del)delProduct(b.dataset.del);};
 
 /* Selling */
+const labelOf=p=>p.name+(p.exp?' ('+p.exp+')':'');
 function findProductByInput(){
   const v=$('sellSearch').value.trim().toLowerCase();
   return S.products.find(p=>labelOf(p).toLowerCase()===v)||S.products.find(p=>p.name.toLowerCase()===v);
 }
-const labelOf=p=>p.name+(p.exp?' ('+p.exp+')':'');
 $('sellSearch').addEventListener('input',()=>{const p=findProductByInput();if(p)$('sellPrice').value=p.sell;});
-function addToCart(){
+async function addToCart(){
   const p=findProductByInput();
   if(!p)return toast('Alaabtan lama helin — marka hore ku dar Alaab');
   const q=parseInt($('sellQty').value)||0;if(q<1)return toast('Tirada sax');
   const inCart=cart.filter(c=>c.pid===p.id).reduce((s,c)=>s+c.qty,0);
   if(q+inCart>p.qty)return toast('Kaydka waxaa ku jira '+p.qty+' oo keliya');
-  if(p.exp&&daysTo(p.exp)<0&&!confirm(p.name+' wuu dhacay. Ma hubtaa inaad iibiso?'))return;
+  if(p.exp&&daysTo(p.exp)<0&&!await ask(p.name+' wuu dhacay. Ma hubtaa inaad iibiso?'))return;
   const price=$('sellPrice').value===''?p.sell:r2($('sellPrice').value);
   cart.push({pid:p.id,name:p.name,qty:q,price,cost:p.buy});
   $('sellSearch').value='';$('sellQty').value=1;$('sellPrice').value='';renderCart();
 }
-function rmCart(i){cart.splice(i,1);renderCart();}
 function renderCart(){
-  $('cart').innerHTML=cart.map((c,i)=>`<div class="cartline"><span>${esc(c.name)} × ${c.qty} @ ${money(c.price)}</span><span>${money(c.qty*c.price)} <button class="btn sm red" onclick="rmCart(${i})">✕</button></span></div>`).join('');
+  $('cart').innerHTML=cart.map((c,i)=>`<div class="cartline"><span>${esc(c.name)} × ${c.qty} @ ${money(c.price)}</span><span>${money(c.qty*c.price)} <button class="btn sm red" data-rm="${i}">✕</button></span></div>`).join('');
   const t=cart.reduce((s,c)=>s+c.qty*c.price,0);
   $('cartTotal').textContent=cart.length?'Wadar: '+money(t):'';
 }
+$('cart').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){cart.splice(+b.dataset.rm,1);renderCart();}};
 function togglePay(){$('debtWho').style.display=document.querySelector('input[name=pay]:checked').value==='debt'?'block':'none';}
 function checkout(){
   if(!cart.length)return toast('Gaadhigu waa madhan yahay');
   const type=document.querySelector('input[name=pay]:checked').value;
   const customer=$('sellCustomer').value.trim();
   if(type==='debt'&&!customer)return toast('Qor magaca macmiilka deynta');
-  for(const c of cart){const p=S.products.find(x=>x.id===c.pid);if(!p||p.qty<c.qty)return toast('Kayd kuma filna: '+c.name);}
+  const need={};cart.forEach(c=>need[c.pid]=(need[c.pid]||0)+c.qty);
+  for(const pid in need){const p=S.products.find(x=>x.id===pid);if(!p||p.qty<need[pid])return toast('Kayd kuma filna: '+(p?p.name:'alaab la tirtiray'));}
   cart.forEach(c=>{S.products.find(x=>x.id===c.pid).qty-=c.qty;});
   const total=r2(cart.reduce((s,c)=>s+c.qty*c.price,0));
   const profit=r2(cart.reduce((s,c)=>s+c.qty*(c.price-c.cost),0));
-  S.sales.push({id:uid(),date:todayStr(),time:new Date().toTimeString().slice(0,5),items:cart,total,profit,type,customer:type==='debt'?customer:''});
-  save();cart=[];renderCart();$('sellCustomer').value='';
+  const date=todayStr();
+  S.sales.push({id:uid(),date,time:new Date().toTimeString().slice(0,5),items:cart,total,profit,type,customer:type==='debt'?customer:''});
+  save([date]);cart=[];renderCart();$('sellCustomer').value='';
   document.querySelector('input[name=pay][value=cash]').checked=true;togglePay();
   renderAll();toast('Iibka waa la diiwaangeliyay: '+money(total));
 }
-function voidSale(id){
-  const s=S.sales.find(x=>x.id===id);if(!s||!confirm('Ka noqo iibkan? Alaabta kaydka ayaa dib loogu celinayaa.'))return;
+async function voidSale(id){
+  const s=S.sales.find(x=>x.id===id);if(!s||!await ask('Ka noqo iibkan? Alaabta kaydka ayaa dib loogu celinayaa.','Ka noqo'))return;
   s.items.forEach(c=>{const p=S.products.find(x=>x.id===c.pid);if(p)p.qty+=c.qty;});
-  S.sales=S.sales.filter(x=>x.id!==id);save();renderAll();toast('Iibka waa laga noqday');
+  S.sales=S.sales.filter(x=>x.id!==id);save([s.date]);renderAll();toast('Iibka waa laga noqday');
 }
 function renderSales(){
   const list=S.sales.slice(-30).reverse();
   $('salesList').innerHTML=list.length?'<table><tr><th>Taariikh</th><th>Alaab</th><th>Nooc</th><th class="n">Wadar</th><th></th></tr>'+
-    list.map(s=>`<tr><td>${s.date}<br><small>${s.time||''}</small></td><td>${s.items.map(i=>esc(i.name)+' ×'+i.qty).join('<br>')}</td>
+    list.map(s=>`<tr><td>${esc(s.date)}<br><small>${esc(s.time||'')}</small></td><td>${s.items.map(i=>esc(i.name)+' ×'+i.qty).join('<br>')}</td>
     <td>${s.type==='debt'?'<span class="tag warn">Deyn</span><br><small>'+esc(s.customer)+'</small>':'<span class="tag ok">Caddaan</span>'}</td>
-    <td class="n">${money(s.total)}</td><td><button class="btn sm red" onclick="voidSale('${s.id}')">↩</button></td></tr>`).join('')+'</table>'
+    <td class="n">${money(s.total)}</td><td><button class="btn sm red" data-void="${esc(s.id)}">↩</button></td></tr>`).join('')+'</table>'
     :'<p class="empty">Weli iib ma jiro.</p>';
 }
+$('salesList').onclick=e=>{const b=e.target.closest('[data-void]');if(b)voidSale(b.dataset.void);};
 
 /* Debts */
 function debtBalances(){
@@ -306,20 +396,20 @@ function debtBalances(){
   S.payments.forEach(p=>{const k=p.customer;m[k]=m[k]||{owed:0,paid:0,last:p.date};m[k].paid+=p.amount;});
   return Object.entries(m).map(([name,v])=>({name,...v,bal:r2(v.owed-v.paid)})).sort((a,b)=>b.bal-a.bal);
 }
-function recordPayment(){
+async function recordPayment(){
   const c=$('payCustomer').value,a=r2($('payAmount').value);
   if(!c)return toast('Dooro macmiilka');if(a<=0)return toast('Qor lacagta');
   const b=debtBalances().find(x=>x.name===c);
-  if(b&&a>b.bal&&!confirm('Lacagtu way ka badan tahay deynta ('+money(b.bal)+'). Sii wad?'))return;
+  if(b&&a>b.bal&&!await ask('Lacagtu way ka badan tahay deynta ('+money(b.bal)+'). Sii wad?'))return;
   S.payments.push({id:uid(),date:todayStr(),customer:c,amount:a});save();$('payAmount').value='';renderAll();toast('Bixinta waa la kaydiyay');
 }
 function renderDebts(){
   const b=debtBalances();
   const open=b.filter(x=>x.bal>0.004);
-  $('payCustomer').innerHTML='<option value="">— dooro —</option>'+open.map(x=>`<option>${esc(x.name)}</option>`).join('');
+  $('payCustomer').innerHTML='<option value="">— dooro —</option>'+open.map(x=>`<option value="${esc(x.name)}">${esc(x.name)}</option>`).join('');
   $('custList').innerHTML=b.map(x=>`<option value="${esc(x.name)}">`).join('');
   $('debtList').innerHTML=b.length?'<table><tr><th>Macmiil</th><th class="n">Deyn</th><th class="n">La bixiyay</th><th class="n">Haray</th><th>Ugu dambeeyay</th></tr>'+
-    b.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${money(x.owed)}</td><td class="n">${money(x.paid)}</td><td class="n"><b style="color:${x.bal>0?'var(--bad)':'var(--pri)'}">${money(x.bal)}</b></td><td>${x.last}${x.bal>0&&daysTo(x.last)<-30?' <span class="tag bad">30+ maalmood</span>':''}</td></tr>`).join('')+'</table>'
+    b.map(x=>`<tr><td>${esc(x.name)}</td><td class="n">${money(x.owed)}</td><td class="n">${money(x.paid)}</td><td class="n"><b style="color:${x.bal>0?'var(--bad)':'var(--pri)'}">${money(x.bal)}</b></td><td>${esc(x.last)}${x.bal>0&&daysTo(x.last)<-30?' <span class="tag bad">30+ maalmood</span>':''}</td></tr>`).join('')+'</table>'
     :'<p class="empty">Deyn ma jirto.</p>';
 }
 
@@ -329,13 +419,14 @@ function saveExpense(){
   if(!d||a<=0)return toast('Buuxi sharaxaadda iyo lacagta');
   S.expenses.push({id:uid(),date:$('eDate').value||todayStr(),desc:d,amount:a});save();$('eDesc').value='';$('eAmt').value='';renderAll();toast('Waa la kaydiyay');
 }
-function delExpense(id){if(!confirm('Tirtir kharashkan?'))return;S.expenses=S.expenses.filter(x=>x.id!==id);save();renderAll();}
+async function delExpense(id){if(!await ask('Tirtir kharashkan?','Tirtir'))return;S.expenses=S.expenses.filter(x=>x.id!==id);save();renderAll();}
 function renderExpenses(){
   const l=[...S.expenses].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,50);
   $('expTable').innerHTML=l.length?'<table><tr><th>Taariikh</th><th>Sharaxaad</th><th class="n">Lacag</th><th></th></tr>'+
-    l.map(e=>`<tr><td>${e.date}</td><td>${esc(e.desc)}</td><td class="n">${money(e.amount)}</td><td><button class="btn sm red" onclick="delExpense('${e.id}')">🗑</button></td></tr>`).join('')+'</table>'
+    l.map(e=>`<tr><td>${esc(e.date)}</td><td>${esc(e.desc)}</td><td class="n">${money(e.amount)}</td><td><button class="btn sm red" data-dx="${esc(e.id)}">🗑</button></td></tr>`).join('')+'</table>'
     :'<p class="empty">Kharash lama gelin.</p>';
 }
+$('expTable').onclick=e=>{const b=e.target.closest('[data-dx]');if(b)delExpense(b.dataset.dx);};
 
 /* Dashboard */
 function renderHome(){
@@ -357,33 +448,45 @@ function renderHome(){
 
 /* Settings & backup */
 function saveSettings(){S.settings.shop=$('setShop').value.trim()||'Dukaanka Cakaarada';S.settings.cur=$('setCur').value.trim()||'$';save();renderAll();toast('Waa la kaydiyay');}
-function download(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();URL.revokeObjectURL(a.href);}
-function exportData(){download('cakaara-backup-'+todayStr()+'.json',JSON.stringify(S,null,1),'application/json');}
+async function download(name,text){
+  try{
+    const d=window.claude&&window.claude.use?await claude.use('downloads'):null;
+    if(d){await d.save({filename:name,data:text});return toast('Waa la soo dejiyay');}
+  }catch(e){if(e&&e.code==='declined')return;return toast('Lama soo dejin karo halkan ('+(e.code||'khalad')+')');}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function exportData(){download('cakaara-backup-'+todayStr()+'.json',JSON.stringify(S,null,1));}
 function importData(ev){
   const f=ev.target.files[0];if(!f)return;const r=new FileReader();
-  r.onload=()=>{try{const d=JSON.parse(r.result);if(!d.products||!d.sales)throw 0;
-    if(!confirm('Xogta hadda jirta waxaa beddeli doona backup-kan. Sii wad?'))return;
-    d.payments=d.payments||[];d.expenses=d.expenses||[];d.settings=d.settings||{shop:'Dukaanka Cakaarada',cur:'$'};
-    S=d;save();renderAll();toast('Backup-ka waa la soo celiyay');}catch(e){toast('Faylkan ma aha backup sax ah');}};
+  r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(!d.products||!d.sales)throw 0;}catch(e){return toast('Faylkan ma aha backup sax ah');}
+    if(!await ask('Xogta hadda jirta waxaa beddeli doona backup-kan. Sii wad?','Soo celi'))return;
+    const old=allDates();S=normalize(d);save(old.concat(allDates()));renderAll();toast('Backup-ka waa la soo celiyay');};
   r.readAsText(f);ev.target.value='';
 }
 function exportCSV(){
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const rows=[['Taariikh','Waqti','Alaab','Tiro','Qiime','Wadar','Faa\'iido','Nooc','Macmiil']];
   S.sales.forEach(s=>s.items.forEach(i=>rows.push([s.date,s.time||'',i.name,i.qty,i.price,r2(i.qty*i.price),r2(i.qty*(i.price-i.cost)),s.type==='debt'?'Deyn':'Caddaan',s.customer])));
-  download('iibka-'+todayStr()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv');
+  download('iibka-'+todayStr()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'));
 }
-function wipe(){if(confirm('Dhammaan xogta ma tirtiraysaa? Tan dib looma celin karo.')&&prompt('Qor TIRTIR si aad u xaqiijiso')==='TIRTIR'){localStorage.removeItem(KEY);S=load();cart=[];renderAll();toast('Xogta waa la tirtiray');}}
+async function wipe(){
+  if(!await ask('Dhammaan xogta ma tirtiraysaa? Tan dib looma celin karo.','Tirtir'))return;
+  if(!await ask('Mar kale xaqiiji: alaabta, iibka, deymaha iyo kharashka oo dhan way baaba\'ayaan.','Haa, tirtir dhammaan','Ka noqo'))return;
+  const old=allDates();S=blank();cart=[];save(old);renderAll();toast('Xogta waa la tirtiray');
+}
 
 function renderAll(){
   $('shopName').textContent=S.settings.shop;$('today').textContent=todayStr();
   $('setShop').value=S.settings.shop;$('setCur').value=S.settings.cur;
-  $('prodList').innerHTML=S.products.filter(p=>p.qty>0).map(p=>`<option value="${esc(labelOf(p))}">${p.qty} kayd · ${money(p.sell)}</option>`).join('');
+  $('prodList').innerHTML=S.products.filter(p=>p.qty>0).map(p=>`<option value="${esc(labelOf(p))}">${p.qty} kayd · ${esc(money(p.sell))}</option>`).join('');
   $('catList').innerHTML=[...new Set(S.products.map(p=>p.cat).filter(Boolean))].map(c=>`<option value="${esc(c)}">`).join('');
-  renderHome();renderStock();renderSales();renderDebts();renderExpenses();renderCart();
+  renderHome();renderStock();renderSales();renderDebts();renderExpenses();renderCart();syncLabel();
 }
+Object.assign(window,{saveProduct,clearProductForm,renderStock,addToCart,togglePay,checkout,recordPayment,saveExpense,saveSettings,exportData,importData,exportCSV,wipe});
 $('eDate').value=todayStr();
 renderAll();
+init();
+}
 </script>
 </body>
 </html>
