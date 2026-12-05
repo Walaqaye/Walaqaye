@@ -110,7 +110,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 .hi .d{color:var(--mut);padding-top:2px}
 .hi b{font-size:18px;font-weight:600;display:block}.hi .sub{color:var(--mut);font-size:15px;overflow-wrap:anywhere}
 .hi .r{text-align:right}.hi .amt{font-size:19px;font-weight:800}.hi .run{color:var(--mut);font-size:14px}
-.hi.del{opacity:.5;cursor:default}.hi.del b,.hi.del .amt{text-decoration:line-through}
+.hi.del{opacity:.55}.hi.del b,.hi.del .amt{text-decoration:line-through}.hi .undo{color:var(--tealT);font-weight:700;text-decoration:none!important}
 /* modals & toast */
 .modal{position:fixed;inset:0;background:rgba(10,20,24,.5);display:none;align-items:center;justify-content:center;padding:16px;z-index:10}
 .modal.on{display:flex}.modal .box{background:var(--paper);border-radius:18px;padding:20px;width:100%;max-width:440px}
@@ -216,7 +216,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
     <button class="red" id="saveE">Qor deynta</button>
   </div>
   <h2 class="ht">Taariikhda</h2>
-  <p class="hint">Riix qoraal si aad u tirtirto.</p>
+  <p class="hint">Riix qoraal si aad u tirtirto. Qoraal la tirtiray riix si aad u soo celiso.</p>
   <div class="hl" id="hist"></div>
 </section>
 
@@ -286,6 +286,7 @@ function apply(d,op){
   if(op.t==='cust'){d.name=op.name;d.phone=op.phone;d.note=op.note;d.removed=false;}
   else if(op.t==='add'){if(!d.entries.some(e=>e.id===op.e.id))d.entries.push(op.e);}
   else if(op.t==='del'){const e=d.entries.find(e=>e.id===op.id);if(e)e.del=true;}
+  else if(op.t==='undel'){const e=d.entries.find(e=>e.id===op.id);if(e)e.del=false;}
   else if(op.t==='rm'){d.removed=true;}
   d.updated=op.at;return d;
 }
@@ -408,7 +409,7 @@ function renderCust(){
   let run=0;
   const rows=es.map(e=>{if(!e.del)run=r2(run+(e.k==='debt'?e.amt:-e.amt));
     const sub=e.items&&e.items.length?e.items.map(i=>esc(i.n)+' ×'+i.q).join(' · ')+(e.note?' · '+esc(e.note):''):esc(e.note||'');
-    return `<div class="hi${e.del?' del':''}"${e.del?'':` data-x="${esc(e.id)}" tabindex="0" role="button"`}><div class="d num">${esc(short(e.date))}</div><div><b>${e.k==='debt'?'Deyn':'Bixin'}</b>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="r"><div class="amt num ${e.k==='debt'?'owe':'clear'}">${e.k==='debt'?'+':'-'}${esc(money(e.amt))}</div><div class="run num">${e.del?'La tirtiray':'Haray '+esc(money(run))}</div></div></div>`;}).reverse();
+    return `<div class="hi${e.del?' del':''}" ${e.del?`data-u="${esc(e.id)}"`:`data-x="${esc(e.id)}"`} tabindex="0" role="button"><div class="d num">${esc(short(e.date))}</div><div><b>${e.k==='debt'?'Deyn':'Bixin'}</b>${sub?`<div class="sub">${sub}</div>`:''}</div><div class="r"><div class="amt num ${e.k==='debt'?'owe':'clear'}">${e.k==='debt'?'+':'-'}${esc(money(e.amt))}</div><div class="run num">${e.del?'La tirtiray · <span class="undo">Soo celi</span>':'Haray '+esc(money(run))}</div></div></div>`;}).reverse();
   $('hist').innerHTML=rows.length?rows.join(''):'<div class="empty">Weli wax lama qorin.</div>';
   updItems();
 }
@@ -507,8 +508,13 @@ $('saveE').onclick=()=>addEntry(mode);
 async function delEntry(id){
   if(await ask('Tirtir qoraalkan? Wuxuu ku jiri doonaa taariikhda isagoo xariiqan.','Tirtir'))commit(view.cid,{t:'del',id});
 }
-$('hist').onclick=e=>{const b=e.target.closest('[data-x]');if(b)delEntry(b.dataset.x);};
-$('hist').onkeydown=e=>{const b=e.target.closest('[data-x]');if(b&&e.key==='Enter')delEntry(b.dataset.x);};
+async function undelEntry(id){
+  const e=(current()[view.cid].entries||[]).find(x=>x.id===id);if(!e)return;
+  if(await ask('Soo celi '+(e.k==='debt'?'deynta ':'bixinta ')+money(e.amt)+' ('+short(e.date)+')?','Soo celi'))commit(view.cid,{t:'undel',id}),toast((e.k==='debt'?'Deynta':'Bixinta')+' waa la soo celiyay');
+}
+const histAct=e=>{const u=e.target.closest('[data-u]');if(u)return undelEntry(u.dataset.u);const b=e.target.closest('[data-x]');if(b)delEntry(b.dataset.x);};
+$('hist').onclick=histAct;
+$('hist').onkeydown=e=>{if(e.key==='Enter')histAct(e);};
 $('rmC').onclick=async()=>{$('mCust').classList.remove('on');const d=current()[view.cid],s=stats(d);
   if(!await ask(s.bal>0?d.name+' wuxuu wali ku leeyahay '+money(s.bal)+'. Ma hubtaa inaad tirtirto?':'Tirtir '+d.name+'?','Tirtir'))return;
   commit(view.cid,{t:'rm'});view.cid=null;show();};
