@@ -19,6 +19,14 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
+.items{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:6px}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) 64px 90px 40px;gap:6px;margin-bottom:6px;align-items:center}
+.irow input{padding:10px 8px}
+.ihead{display:grid;grid-template-columns:minmax(0,1fr) 64px 90px 40px;gap:6px;font-size:13px;color:var(--mut);margin-bottom:4px}
+.itot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:4px;font-weight:700}
+.itot button{min-height:38px;padding:6px 12px;font-size:14px}
+.ilist{color:var(--mut);font-size:13px;margin-top:2px}
+@media(max-width:480px){.ihead{display:none}.irow{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px;padding-bottom:8px;border-bottom:1px dashed var(--line)}.irow .in{grid-column:1/-1}.irow .iq::placeholder{color:var(--mut)}}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;overflow-x:clip}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 header{background:var(--cover);color:#fff;padding:18px max(5vw,16px) 22px}
@@ -155,12 +163,17 @@ header .meta{text-align:right;font-size:14px;opacity:.9;line-height:1.6}
   </div>
   <div class="card">
     <h2>Ku dar</h2>
-    <div class="grid">
-      <div><label for="eAmt">Lacagta</label><input id="eAmt" type="number" inputmode="decimal" step="0.01" min="0"></div>
-      <div><label for="eDate">Taariikhda</label><input id="eDate" type="date"></div>
+    <label for="eDate" style="margin-top:0">Taariikhda uu qaatay / bixiyay</label><input id="eDate" type="date">
+    <label>Alaabta uu qaatay (deyn)</label>
+    <div class="items">
+      <div class="ihead"><span>Alaabta</span><span>Tirada</span><span>Qiimaha</span><span></span></div>
+      <div id="irows"></div>
+      <datalist id="itemNames"></datalist>
+      <div class="itot"><button class="ghost" id="addItem">+ Alaab kale</button><span class="num" id="iTotal"></span></div>
     </div>
-    <label for="eNote">Sharaxaad (waxa uu qaatay / sida uu u bixiyay)</label>
-    <input id="eNote" placeholder="tusaale: 2 xabbo malmal · EVC">
+    <label for="eAmt">Lacagta</label><input id="eAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Bixin, ama deyn aan alaab lahayn">
+    <label for="eNote">Xusuus (ikhtiyaari)</label>
+    <input id="eNote" placeholder="tusaale: EVC · wuxuu ballanqaaday Jimcaha">
     <div class="acts">
       <button class="red" id="addDebt">+ Deyn</button>
       <button class="grn" id="addPay">− Bixin</button>
@@ -333,12 +346,12 @@ function renderCust(){
   const es=[...(d.entries||[])].sort((a,b)=>a.date.localeCompare(b.date)||(a.at||0)-(b.at||0));
   let run=0;
   const rows=es.map(e=>{if(!e.del)run+=e.k==='debt'?e.amt:-e.amt;const dc=e.del?' del':'';
-    return `<tr><td class="num${dc}">${esc(short(e.date))}</td><td class="${dc}">${esc(e.note||(e.k==='debt'?'Deyn':'Bixin'))}</td><td class="n num owe${dc}">${e.k==='debt'?esc(money(e.amt)):''}</td><td class="n num clear${dc}">${e.k==='pay'?esc(money(e.amt)):''}</td><td class="n num">${e.del?'':esc(money(run))}</td><td>${e.del?'':`<button class="x" data-x="${esc(e.id)}" aria-label="Tirtir">✕</button>`}</td></tr>`;}).reverse();
+    return `<tr><td class="num${dc}">${esc(short(e.date))}</td><td class="${dc}">${e.items&&e.items.length?e.items.map(i=>`${esc(i.n)} <b>×${i.q}</b>`).join('<br>')+'<div class="ilist">'+(e.items.length>1||e.items[0].q>1?e.items.map(i=>esc(money(i.p))).join(' · ')+' halkii':esc(money(e.items[0].p)))+(e.note?' · '+esc(e.note):'')+'</div>':esc(e.note||(e.k==='debt'?'Deyn':'Bixin'))}</td><td class="n num owe${dc}">${e.k==='debt'?esc(money(e.amt)):''}</td><td class="n num clear${dc}">${e.k==='pay'?esc(money(e.amt)):''}</td><td class="n num">${e.del?'':esc(money(run))}</td><td>${e.del?'':`<button class="x" data-x="${esc(e.id)}" aria-label="Tirtir">✕</button>`}</td></tr>`;}).reverse();
   $('hist').innerHTML=rows.length?'<table><tr><th>Taariikh</th><th>Sharaxaad</th><th class="n">Deyn</th><th class="n">Bixin</th><th class="n">Haray</th><th></th></tr>'+rows.join('')+'</table>':'<div class="empty">Weli wax lama qorin.</div>';
 }
 function show(){
   $('vList').hidden=!!view.cid;$('vCust').hidden=!view.cid;document.querySelector('.cards').hidden=!!view.cid;
-  if(view.cid){$('eAmt').value='';$('eNote').value='';$('eDate').value=today();}
+  if(view.cid){$('eAmt').value='';$('eNote').value='';$('eDate').value=today();resetItems();}
   render();window.scrollTo(0,0);
 }
 
@@ -369,12 +382,50 @@ $('fSave').onclick=async()=>{
   commit(id,{t:'cust',name,phone,note});
   $('q').value='';view.q='';view.cid=id;show();toast('Waa la kaydiyay');
 };
+/* ---- items the customer took ---- */
+function itemPrices(){const m={};Object.values(current()).forEach(d=>(d.entries||[]).forEach(e=>(e.items||[]).forEach(i=>{if(!m[i.n.toLowerCase()]||e.at>m[i.n.toLowerCase()].at)m[i.n.toLowerCase()]={n:i.n,p:i.p,at:e.at||0};})));return m;}
+function addItemRow(){
+  const r=document.createElement('div');r.className='irow';
+  r.innerHTML='<input class="in" list="itemNames" placeholder="tusaale: Malmal" autocomplete="off"><input class="iq num" type="number" inputmode="numeric" min="1" step="1" placeholder="Tirada: 1" aria-label="Tirada" title="Tirada"><input class="ip num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Qiimaha" aria-label="Qiimaha halkii"><button class="x" aria-label="Ka saar">✕</button>';
+  $('irows').appendChild(r);return r;
+}
+function readItems(){
+  const out=[];let bad='';
+  $('irows').querySelectorAll('.irow').forEach(r=>{
+    const n=r.querySelector('.in').value.trim().replace(/\s+/g,' '),q=r.querySelector('.iq').value===''?1:+r.querySelector('.iq').value,p=r2(r.querySelector('.ip').value);
+    if(!n&&!r.querySelector('.ip').value)return;
+    if(!n)bad='Qor magaca alaabta';else if(!(q>0)||q%1)bad='Tirada '+n+' sax ma aha';else if(!(p>0))bad='Qor qiimaha '+n;
+    out.push({n,q,p});
+  });
+  return{items:out,bad,total:r2(out.reduce((a,i)=>a+(i.q>0&&i.p>0?i.q*i.p:0),0))};
+}
+function updItems(){
+  const {items,total}=readItems();
+  $('iTotal').textContent=items.length?'Wadar: '+money(total):'';
+  $('eAmt').disabled=!!items.length;if(items.length)$('eAmt').value=total||'';
+}
+function resetItems(){
+  $('irows').innerHTML='';addItemRow();updItems();
+  const ps=itemPrices();$('itemNames').innerHTML=Object.values(ps).sort((a,b)=>a.n.localeCompare(b.n)).map(i=>`<option value="${esc(i.n)}">${esc(money(i.p))}</option>`).join('');
+}
+$('addItem').onclick=()=>{addItemRow().querySelector('.in').focus();};
+$('irows').addEventListener('input',e=>{
+  if(e.target.classList.contains('in')){const pr=itemPrices()[e.target.value.trim().toLowerCase()];const pi=e.target.parentNode.querySelector('.ip');if(pr&&!pi.value)pi.value=pr.p;}
+  updItems();});
+$('irows').addEventListener('click',e=>{const b=e.target.closest('.x');if(!b)return;b.parentNode.remove();if(!$('irows').children.length)addItemRow();updItems();});
+const itemsText=e=>(e.items&&e.items.length?e.items.map(i=>i.n+' ×'+i.q).join(', ')+(e.note?' · '+e.note:''):e.note)||'';
+
 function addEntry(k){
-  const amt=r2($('eAmt').value);if(amt<=0)return toast('Qor lacagta');
+  const it=readItems();
+  if(it.items.length&&k==='pay')return toast('Alaabtu waa deyn — riix “+ Deyn”, ama ka saar alaabta');
+  if(it.bad)return toast(it.bad);
+  const amt=it.items.length?it.total:r2($('eAmt').value);if(amt<=0)return toast(k==='debt'?'Geli alaabta ama lacagta':'Qor lacagta');
   const d=current()[view.cid];
   const over=k==='pay'&&amt>stats(d).bal+0.004;
-  commit(view.cid,{t:'add',e:{id:uid(),k,amt,date:$('eDate').value||today(),note:$('eNote').value.trim(),at:Date.now()}});
-  $('eAmt').value='';$('eNote').value='';
+  const e={id:uid(),k,amt,date:$('eDate').value||today(),note:$('eNote').value.trim(),at:Date.now()};
+  if(it.items.length)e.items=it.items;
+  commit(view.cid,{t:'add',e});
+  $('eAmt').value='';$('eNote').value='';$('eDate').value=today();resetItems();
   toast(over?'Fiiro: bixintu way ka badnayd deynta':(k==='debt'?'Deyn ':'Bixin ')+money(amt)+' waa la qoray');
 }
 $('addDebt').onclick=()=>addEntry('debt');
@@ -397,15 +448,15 @@ async function download(name,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $('bJson').onclick=()=>download('deymaha-backup-'+today()+'.json',JSON.stringify({customers:current(),set},null,1));
-$('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Macmiil','Telefoon','Taariikh','Nooc','Lacag','Sharaxaad','Tirtiran']];
-  customers().forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,e.note,e.del?'haa':''])));
+$('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Macmiil','Telefoon','Taariikh','Nooc','Lacag','Alaabta / Sharaxaad','Tirtiran']];
+  customers().forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
   download('deymaha-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'));};
 $('bImp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(!d.customers)throw 0;}catch(e){return toast('Faylkan ma aha backup sax ah');}
     if(!await ask('Backup-ka waxaa lagu dari doonaa xogta hadda jirta (waxba lama tirtirayo). Sii wad?','Soo celi'))return;
     for(const [id,c] of Object.entries(d.customers)){if(!c||typeof c.name!=='string'||!/^[\w.\-~:@+]{1,100}$/.test(id))continue;
       commit(id,{t:'cust',name:c.name,phone:String(c.phone||''),note:String(c.note||'')});
-      for(const e of c.entries||[]){if(!e||!e.id||!(+e.amt>0))continue;commit(id,{t:'add',e:{id:String(e.id),k:e.k==='pay'?'pay':'debt',amt:r2(e.amt),date:String(e.date||today()).slice(0,10),note:String(e.note||''),at:+e.at||0}});if(e.del)commit(id,{t:'del',id:String(e.id)});}
+      for(const e of c.entries||[]){if(!e||!e.id||!(+e.amt>0))continue;commit(id,{t:'add',e:{id:String(e.id),k:e.k==='pay'?'pay':'debt',amt:r2(e.amt),date:String(e.date||today()).slice(0,10),note:String(e.note||''),at:+e.at||0,...(Array.isArray(e.items)&&e.items.length?{items:e.items.filter(i=>i&&i.n).map(i=>({n:String(i.n),q:+i.q||1,p:r2(i.p)}))}:{})}});if(e.del)commit(id,{t:'del',id:String(e.id)});}
       if(c.removed)commit(id,{t:'rm'});}
     if(d.set){set=Object.assign(set,{shop:String(d.set.shop||''),cur:String(d.set.cur||'$'),phone:String(d.set.phone||''),addr:String(d.set.addr||'')});$('sPhone').value=set.phone;$('sAddr').value=set.addr;$('sShop').value=set.shop;$('sCur').value=set.cur;persist();}
     render();toast('Backup-ka waa la soo celiyay');};
@@ -417,7 +468,7 @@ function liveEntries(d){return [...(d.entries||[])].filter(e=>!e.del).sort((a,b)
 function openInvoice(){
   const d=current()[view.cid];const es=liveEntries(d);
   if(!es.length)return toast('Weli wax lama qorin');
-  $('invPick').innerHTML='<option value="all">Bayaan buuxa (dhammaan)</option>'+es.slice().reverse().map(e=>`<option value="${esc(e.id)}">Rasiid · ${esc(short(e.date))} · ${e.k==='debt'?'Deyn':'Bixin'} ${esc(money(e.amt))}${e.note?' · '+esc(e.note.slice(0,24)):''}</option>`).join('');
+  $('invPick').innerHTML='<option value="all">Bayaan buuxa (dhammaan)</option>'+es.slice().reverse().map(e=>`<option value="${esc(e.id)}">Rasiid · ${esc(short(e.date))} · ${e.k==='debt'?'Deyn':'Bixin'} ${esc(money(e.amt))}${itemsText(e)?' · '+esc(itemsText(e).slice(0,28)):''}</option>`).join('');
   $('mInv').classList.add('on');drawInvoice();
 }
 async function drawInvoice(){
@@ -425,7 +476,8 @@ async function drawInvoice(){
   try{await document.fonts.ready;}catch(e){}
   const F='Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
   const W=1080,P=64,one=pick!=='all'?es.find(e=>e.id===pick):null;
-  const rows=one?[one]:es;
+  const rows=one?(one.items&&one.items.length?one.items.map(i=>({id:one.id,k:'debt',date:one.date,amt:r2(i.q*i.p),note:i.n+'  ×'+i.q+'  @ '+money(i.p)})):[one]):es;
+  const prefix=!(one&&one.items&&one.items.length);
   // running balance per entry
   let run=0;const bal={};es.forEach(e=>{run+=e.k==='debt'?e.amt:-e.amt;bal[e.id]=r2(run);});
   const cv=document.createElement('canvas');cv.width=W;cv.height=1000+rows.length*110;const H=cv.height;const x=cv.getContext('2d');
@@ -458,8 +510,8 @@ async function drawInvoice(){
   const rf='400 28px '+F;
   rows.forEach(e=>{
     txt(short(e.date),cols.date,y,rf,'#18202e');
-    const desc=e.note||(e.k==='debt'?'Deyn':'Bixin');
-    const lines=wrap(one?(e.k==='debt'?'Deyn: ':'Bixin: ')+desc:desc,one?cols.amt-cols.desc-200:cols.debt-cols.desc-150,rf);
+    const desc=(one?e.note:itemsText(e))||(e.k==='debt'?'Deyn':'Bixin');
+    const lines=wrap(one&&prefix?(e.k==='debt'?'Deyn: ':'Bixin: ')+desc:desc,one?cols.amt-cols.desc-200:cols.debt-cols.desc-150,rf);
     lines.forEach((l,i)=>txt(l,cols.desc,y+i*36,rf,'#18202e'));
     if(one){txt(money(e.amt),cols.amt,y,'600 28px '+F,e.k==='debt'?'#c2372b':'#17794f','right');}
     else{
