@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="so">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buugga Deynta</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600;700&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shopkeeper's credit ledger, calm and exact, money in plain view.
+   IDEA: the dukaan's deyn notebook: ruled lines, red ink for credit, blue for repayment.
+   PICTURE: the working ledger itself: today's totals band, the entry line, the day's ruled page.
+   COLOUR and TYPE: ink-blue band, white page, red ink accent; Rubik figures, Manrope text.
+   LAYOUT: band with today's numbers, then entry + day page left, customers right; stacks under 900px. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#111827,#e6ebf3);--mute:light-dark(#5b6475,#9aa6ba);
+--band:light-dark(#12305a,#0f2547);--bandink:#ffffff;--line:light-dark(#e3e7ee,#1f2a3d);--rule:light-dark(#c9d6ea,#22324d);
+--card:light-dark(#f6f8fb,#111b2e);--red:light-dark(#c8262f,#ff6b6f);--blue:light-dark(#1d5fd1,#7fb0ff);--focus:#f5b301}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Rubik,system-ui,sans-serif}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}
+.top{background:var(--band);color:var(--bandink)}
+.top h1{margin:0;font-size:clamp(32px,4.5vw,46px);line-height:1.05;text-wrap:balance}
+.top p{margin:4px 0 0;opacity:.8}
+.hd{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between;max-width:1240px;margin:auto}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.18);margin:26px auto 0;max-width:1240px;border-radius:14px;overflow:hidden}
+.stat{background:var(--band);padding:16px 18px}
+.stat b{display:block;font:600 clamp(24px,3vw,34px)/1.1 Rubik,sans-serif;white-space:nowrap}
+.stat span{font-size:14px;opacity:.8}
+.stat.r b{color:#ff8a8e}.stat.g b{color:#9cc3ff}
+main{max-width:1240px;margin:auto;display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:28px}
+h2{font-size:22px;margin:0 0 12px}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:grid;gap:10px;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) auto;align-items:end}
+.entry .wide{grid-column:1/3}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute);font-weight:600}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+button{font:inherit;font-weight:700;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--rule);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;flex:1}
+.seg button[aria-pressed=true].d{background:var(--red);color:#fff}
+.seg button[aria-pressed=true].p{background:var(--blue);color:#fff}
+.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.day{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:26px 0 8px}
+.day h2{margin:0;flex:1}
+.day input{width:auto}
+.page{border-top:2px solid var(--red)}
+.row{display:grid;grid-template-columns:4.2em minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--rule)}
+.row time{color:var(--mute);font-size:14px;white-space:nowrap}
+.row .who{font-weight:700;cursor:pointer;background:none;border:0;padding:0;min-height:0;text-align:start}
+.row .who:hover{text-decoration:underline}
+.row small{display:block;color:var(--mute);font-weight:400}
+.amt{font:600 17px Rubik,sans-serif;text-align:right;white-space:nowrap}
+.amt.d{color:var(--red)}.amt.p{color:var(--blue)}
+.x{min-height:36px;padding:0 10px;font-size:14px;color:var(--mute)}
+.tot{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:flex-end;padding:10px 4px;font-size:15px;color:var(--mute)}
+.tot b{font-family:Rubik;color:var(--ink)}
+.empty{padding:28px 4px;color:var(--mute)}
+.cl{list-style:none;margin:0;padding:0;border-top:1px solid var(--rule)}
+.cl li{display:flex;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--rule);cursor:pointer}
+.cl li:hover,.cl li.on{background:var(--card)}
+.cl .nm{flex:1;font-weight:700}
+.cl .nm small{display:block;font-weight:400;color:var(--mute)}
+.chip{font-size:12px;font-weight:700;color:#fff;background:var(--red);border-radius:99px;padding:2px 8px;white-space:nowrap}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.tools input{flex:1 1 160px}
+.det{margin-top:18px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.det h3{margin:0;font-size:22px}
+.det .bal{font:600 30px Rubik,sans-serif;margin:6px 0 10px}
+.det .acts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.hist{max-height:340px;overflow:auto}
+.hist .row{grid-template-columns:5.6em minmax(0,1fr) auto}
+.note{font-size:14px;color:var(--mute);display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%) translateY(140%);background:var(--ink);color:var(--bg);padding:10px 12px 10px 16px;border-radius:12px;display:flex;gap:12px;align-items:center;transition:transform .25s;z-index:9;max-width:calc(100vw - 24px)}
+.toast.on{transform:translateX(-50%)}
+.toast button{min-height:36px;background:transparent;color:var(--bg);border-color:currentColor}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:20px;width:min(420px,calc(100vw - 24px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{display:grid;gap:12px}
+dialog .bt{display:flex;gap:8px;justify-content:flex-end}
+.st{font-size:13px;opacity:.85}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.entry{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.entry .wide{grid-column:1/-1}.entry .go{grid-column:1/-1}.row{grid-template-columns:3.6em minmax(0,1fr) auto}.row .x{grid-column:3}.day h2{flex-basis:100%}.toast{width:calc(100vw - 24px);justify-content:space-between}}
+@media(prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<header class="top band">
+  <div class="hd">
+    <div><h1>Buugga Deynta</h1><p>Diiwaanka deynta maalinlaha ah ee dukaanka</p></div>
+    <div class="st" id="st" role="status">Furaya…</div>
+  </div>
+  <div class="stats">
+    <div class="stat r"><b class="num" id="sD">0</b><span>Deyn la bixiyay maanta</span></div>
+    <div class="stat g"><b class="num" id="sP">0</b><span>Lacag la soo celiyay maanta</span></div>
+    <div class="stat"><b class="num" id="sT">0</b><span>Deynta guud ee taagan</span></div>
+    <div class="stat"><b class="num" id="sC">0</b><span>Macaamiil deyn leh</span></div>
+  </div>
+</header>
+
+<div class="band">
+<main>
+  <section>
+    <h2>Qor dhaqdhaqaaq cusub</h2>
+    <form class="entry" id="ef" autocomplete="off">
+      <label>Macmiil<input id="eN" list="names" required placeholder="Magaca macmiilka"></label>
+      <label>Qadarka<input id="eA" type="number" inputmode="decimal" min="0.01" step="0.01" required placeholder="0.00"></label>
+      <div class="seg" role="group" aria-label="Nooca">
+        <button type="button" class="d" id="tD" aria-pressed="true">Deyn</button>
+        <button type="button" class="p" id="tP" aria-pressed="false">Bixin</button>
+      </div>
+      <label class="wide">Faahfaahin (ikhtiyaari)<input id="eT" placeholder="tusaale: 2 kg sonkor, 1 sanduuq caano"></label>
+      <button class="go" type="submit">Ku dar</button>
+    </form>
+    <datalist id="names"></datalist>
+
+    <div class="day">
+      <h2 id="dT">Maanta</h2>
+      <button type="button" id="dPrev" aria-label="Maalintii hore">‹</button>
+      <input type="date" id="dI" aria-label="Dooro maalin">
+      <button type="button" id="dNext" aria-label="Maalinta xigta">›</button>
+    </div>
+    <div class="page" id="log"></div>
+    <div class="tot" id="dTot"></div>
+    <div class="note" id="sampleNote" hidden>Xogtani waa tusaale. <button type="button" id="clrSample">Tirtir xogta tusaalaha</button></div>
+  </section>
+
+  <aside>
+    <h2>Macaamiisha</h2>
+    <div class="tools">
+      <input id="q" type="search" placeholder="Raadi macmiil…" aria-label="Raadi macmiil">
+      <select id="srt" aria-label="Kala soocid" style="width:auto">
+        <option value="b">Deynta ugu badan</option><option value="n">Magaca</option><option value="r">Ugu dambeeyay</option>
+      </select>
+      <button type="button" id="addC">+ Macmiil</button>
+    </div>
+    <ul class="cl" id="cl"></ul>
+    <div class="det" id="det" hidden></div>
+    <div class="note">
+      <label style="display:flex;gap:8px;align-items:center">Lacagta
+        <select id="cur" style="width:auto"><option>$</option><option>SOS</option><option>ETB</option><option>KES</option></select></label>
+      <button type="button" id="csv">Soo deji CSV</button>
+      <button type="button" id="cpy">Koobi garee</button>
+    </div>
+  </aside>
+</main>
+</div>
+
+<dialog id="dlg"><form method="dialog" id="df">
+  <h3 id="dlgT" style="margin:0">Macmiil cusub</h3>
+  <label>Magaca<input id="cN" required></label>
+  <label>Telefoon<input id="cP" inputmode="tel"></label>
+  <label>Xadka deynta (0 = xad la'aan)<input id="cL" type="number" min="0" step="1" value="0"></label>
+  <div class="bt"><button type="button" id="dlgX">Jooji</button><button class="go" type="submit">Keydi</button></div>
+</form></dialog>
+
+<div class="toast" id="toast" role="status"><span id="toastT"></span><button type="button" id="undo">Ka noqo</button></div>
+
+<script type="application/json" id="data">{"cur":"$","sample":true,"c":[],"t":[]}</script>
+<script>
+{
+const SRC = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const dk = ts => { const d = new Date(ts); return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); };
+const hm = ts => { const d = new Date(ts); return pad(d.getHours())+':'+pad(d.getMinutes()); };
+const uid = () => Math.random().toString(36).slice(2,9);
+const MON = ['Jan','Feb','Mar','Abr','May','Jun','Lul','Ago','Seb','Okt','Nof','Dis'];
+const nice = k => { const [y,m,d] = k.split('-').map(Number); return d+' '+MON[m-1]+' '+y; };
+const parseK = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y,m-1,d); };
+
+let S;
+try { S = JSON.parse($('data').textContent); } catch(e) { S = {cur:'$',sample:false,c:[],t:[]}; }
+const LS = 'buugga-deynta-v1';
+let local = null, pending = false;
+try { local = JSON.parse(localStorage.getItem(LS) || 'null'); } catch(e) {}
+if (local && local.saved > (S.saved || 0)) { S = local; pending = true; }
+
+if (S.sample && !S.c.length) {
+  const now = Date.now(), H = 3600e3, D = 24*H;
+  const cs = [['Faadumo Cali','61 555 0101',300],['Axmed Yuusuf','61 555 0142',0],['Hodan Maxamed','61 555 0177',150],['Cabdiraxmaan Nuur','',100]];
+  S.c = cs.map(([n,p,l]) => ({id:uid(),n,p,l}));
+  const add = (i,ty,a,x,ago) => S.t.push({id:uid(),c:S.c[i].id,ty,a,x,ts:now-ago});
+  add(0,'d',45,'Bariis 10 kg, saliid',2*D+3*H); add(1,'d',18.5,'Caano, sonkor',2*D+H);
+  add(2,'d',62,'Baasto, shaah, burcad',D+5*H); add(0,'p',20,'Lacag caddaan',D+2*H);
+  add(3,'d',120,'Gaas iyo dhuxul',D+H); add(1,'d',9,'Rooti',4*H);
+  add(2,'p',30,'EVC Plus',3*H); add(0,'d',15.75,'Khudaar',2*H); add(3,'d',12,'Saabuun',H);
+}
+
+let ty = 'd', day = dk(Date.now()), sel = null, undoFn = null, art = null, dirty = 0, saving = false;
+const cur = () => S.cur || '$';
+const money = v => { const s = Math.abs(v).toLocaleString('en-US',{minimumFractionDigits: cur()==='$'?2:0, maximumFractionDigits:2}); return (v<0?'−':'') + (cur()==='$' ? '$'+s : s+' '+cur()); };
+const cName = id => (S.c.find(c => c.id === id) || {n:'(la tirtiray)'}).n;
+const bal = id => S.t.reduce((s,t) => t.c===id ? s + (t.ty==='d' ? t.a : -t.a) : s, 0);
+const last = id => S.t.reduce((m,t) => t.c===id && t.ts>m ? t.ts : m, 0);
+
+function status(msg){ $('st').textContent = msg; }
+
+function save(){
+  S.saved = Date.now();
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) {}
+  dirty++;
+  clearTimeout(save.t);
+  save.t = setTimeout(flush, 1500);
+  status(art ? 'Keydinaya…' : 'Lagu keydiyay qalabkan');
+}
+async function flush(){
+  if (!art || saving || !dirty) return;
+  saving = true; const n = dirty;
+  const json = JSON.stringify(S).replace(/</g,'\\u003c');
+  const html = SRC.replace(/(<script type="application\/json" id="data">)[\s\S]*?(<\/script>)/, (m,a,b) => a + json + b)
+                  .replace(/<html([^>]*?)\sdata-theme="[^"]*"/, '<html$1');
+  try { await art.publish(html); dirty -= n; status('Waa la keydiyay'); }
+  catch(e){
+    const c = e && (e.code || e.name || '');
+    if (/not_granted|not_writer/.test(c)) { art = null; status('Akhris keliya: lagu keydiyay qalabkan'); }
+    else if (/conflict/.test(c)) status('Qof kale ayaa wax beddelay; bogga ayaa dib u furmaya');
+    else status('Keydintu way fashilantay, mar kale ayaa la isku dayi doonaa');
+  }
+  saving = false;
+  if (dirty && art) save.t = setTimeout(flush, 3000);
+}
+
+function toast(msg, fn){
+  undoFn = fn; $('toastT').textContent = msg; $('undo').hidden = !fn;
+  $('toast').classList.add('on'); clearTimeout(toast.t);
+  toast.t = setTimeout(() => { $('toast').classList.remove('on'); undoFn = null; }, 6000);
+}
+
+function render(){
+  const today = dk(Date.now());
+  let dT=0,pT=0;
+  for (const t of S.t) if (dk(t.ts)===today) t.ty==='d' ? dT+=t.a : pT+=t.a;
+  const bals = S.c.map(c => bal(c.id));
+  $('sD').textContent = money(dT); $('sP').textContent = money(pT);
+  $('sT').textContent = money(bals.reduce((s,b) => s + Math.max(b,0), 0));
+  $('sC').textContent = bals.filter(b => b > 0.004).length;
+  $('cur').value = cur();
+  $('sampleNote').hidden = !S.sample;
+  $('names').innerHTML = S.c.map(c => `<option value="${esc(c.n)}">`).join('');
+
+  $('dI').value = day;
+  $('dT').textContent = day===today ? 'Maanta' : nice(day);
+  $('dNext').disabled = day >= today;
+  const rows = S.t.filter(t => dk(t.ts)===day).sort((a,b) => b.ts-a.ts);
+  $('log').innerHTML = rows.length ? rows.map(t => `<div class="row">
+    <time>${hm(t.ts)}</time>
+    <div><button class="who" data-c="${esc(t.c)}">${esc(cName(t.c))}</button><small>${t.ty==='d'?'Deyn':'Bixin'}${t.x ? ' · '+esc(t.x) : ''}</small></div>
+    <div class="amt ${t.ty}">${t.ty==='d'?'+':'−'}${esc(money(t.a))}</div>
+    <button class="x" data-del="${esc(t.id)}" aria-label="Tirtir">Tirtir</button></div>`).join('')
+    : `<div class="empty">Wax dhaqdhaqaaq ah lagama diiwaangelin ${day===today?'maanta':'maalintan'}.</div>`;
+  let a=0,b=0; for (const t of rows) t.ty==='d' ? a+=t.a : b+=t.a;
+  $('dTot').innerHTML = rows.length ? `<span>Deyn: <b>${esc(money(a))}</b></span><span>Bixin: <b>${esc(money(b))}</b></span><span>Farqiga: <b>${esc(money(a-b))}</b></span>` : '';
+
+  const q = $('q').value.trim().toLowerCase(), so = $('srt').value;
+  let list = S.c.filter(c => !q || c.n.toLowerCase().includes(q) || (c.p||'').includes(q)).map(c => ({c, b:bal(c.id), l:last(c.id)}));
+  list.sort(so==='n' ? (x,y) => x.c.n.localeCompare(y.c.n) : so==='r' ? (x,y) => y.l-x.l : (x,y) => y.b-x.b);
+  $('cl').innerHTML = list.length ? list.map(({c,b}) => `<li data-c="${esc(c.id)}" class="${c.id===sel?'on':''}" tabindex="0">
+    <span class="nm">${esc(c.n)}<small>${esc(c.p||'')}</small></span>
+    ${c.l && b > c.l ? '<span class="chip">Xadka waa dhaafay</span>' : ''}
+    <span class="amt ${b>0.004?'d':'p'}">${esc(money(b))}</span></li>`).join('')
+    : `<li class="empty" style="cursor:default">${S.c.length ? 'Macmiil lama helin.' : 'Weli macmiil ma jiro. Ku dar mid sare ka.'}</li>`;
+
+  const c = S.c.find(c => c.id===sel);
+  $('det').hidden = !c;
+  if (c) {
+    const b = bal(c.id), h = S.t.filter(t => t.c===c.id).sort((x,y) => y.ts-x.ts);
+    $('det').innerHTML = `<h3>${esc(c.n)}</h3>
+      <div style="color:var(--mute);font-size:14px">${c.p ? 'Tel: '+esc(c.p)+' · ' : ''}${c.l ? 'Xadka: '+esc(money(c.l)) : 'Xad la\'aan'}</div>
+      <div class="bal amt ${b>0.004?'d':'p'}" style="text-align:left">${esc(money(b))}</div>
+      <div class="acts">
+        <button type="button" id="pay" ${b>0.004?'':'disabled'}>Bixi dhammaan</button>
+        <button type="button" id="newE">Qor dhaqdhaqaaq</button>
+        <button type="button" id="edC">Wax ka beddel</button>
+        <button type="button" id="rmC">Tirtir macmiilka</button>
+        <button type="button" id="clD">Xir</button>
+      </div>
+      <div class="hist">${h.length ? h.map(t => `<div class="row"><time>${esc(nice(dk(t.ts)).replace(/ \d{4}$/,''))}</time>
+        <div>${t.ty==='d'?'Deyn':'Bixin'}<small>${esc(t.x||'')}</small></div>
+        <div class="amt ${t.ty}">${t.ty==='d'?'+':'−'}${esc(money(t.a))}</div></div>`).join('') : '<div class="empty">Wax dhaqdhaqaaq ah ma jiro.</div>'}</div>`;
+  }
+}
+
+function setTy(v){ ty = v; $('tD').setAttribute('aria-pressed', v==='d'); $('tP').setAttribute('aria-pressed', v==='p'); }
+function findOrMake(name){
+  const n = name.trim().replace(/\s+/g,' ');
+  let c = S.c.find(c => c.n.toLowerCase()===n.toLowerCase());
+  if (!c) { c = {id:uid(), n, p:'', l:0}; S.c.push(c); }
+  return c;
+}
+
+$('tD').onclick = () => setTy('d'); $('tP').onclick = () => setTy('p');
+$('ef').onsubmit = e => {
+  e.preventDefault();
+  const a = Math.round(parseFloat($('eA').value)*100)/100, n = $('eN').value.trim();
+  if (!n || !(a > 0)) return;
+  const c = findOrMake(n);
+  const today = dk(Date.now());
+  let ts = Date.now();
+  if (day !== today) { const d = parseK(day); d.setHours(12,0,0,0); ts = d.getTime(); }
+  const t = {id:uid(), c:c.id, ty, a, x:$('eT').value.trim(), ts};
+  S.t.push(t); sel = c.id; save(); render();
+  toast(`${ty==='d'?'Deyn':'Bixin'} ${money(a)} · ${c.n}`, () => { S.t = S.t.filter(x => x.id!==t.id); save(); render(); });
+  $('eA').value = ''; $('eT').value = ''; $('eN').focus();
+};
+$('log').onclick = e => {
+  const w = e.target.closest('[data-c]'); if (w) { sel = w.dataset.c; render(); $('det').scrollIntoView({block:'nearest'}); return; }
+  const d = e.target.closest('[data-del]'); if (!d) return;
+  const i = S.t.findIndex(t => t.id===d.dataset.del); if (i<0) return;
+  const [t] = S.t.splice(i,1); save(); render();
+  toast('Dhaqdhaqaaqa waa la tirtiray', () => { S.t.push(t); save(); render(); });
+};
+const shift = n => { const d = parseK(day); d.setDate(d.getDate()+n); const k = dk(d.getTime()); if (k <= dk(Date.now())) { day = k; render(); } };
+$('dPrev').onclick = () => shift(-1); $('dNext').onclick = () => shift(1);
+$('dI').onchange = () => { if ($('dI').value) { day = $('dI').value > dk(Date.now()) ? dk(Date.now()) : $('dI').value; render(); } };
+$('q').oninput = render; $('srt').onchange = render;
+$('cl').onclick = e => { const li = e.target.closest('li[data-c]'); if (li) { sel = li.dataset.c===sel ? null : li.dataset.c; render(); } };
+$('cl').onkeydown = e => { if (e.key==='Enter') $('cl').onclick(e); };
+$('cur').onchange = () => { S.cur = $('cur').value; save(); render(); };
+
+let editing = null;
+function openDlg(c){
+  editing = c || null;
+  $('dlgT').textContent = c ? 'Wax ka beddel macmiilka' : 'Macmiil cusub';
+  $('cN').value = c ? c.n : ''; $('cP').value = c ? c.p||'' : ''; $('cL').value = c ? c.l||0 : 0;
+  $('dlg').showModal(); $('cN').focus();
+}
+$('addC').onclick = () => openDlg();
+$('dlgX').onclick = () => $('dlg').close();
+$('df').onsubmit = e => {
+  e.preventDefault();
+  const n = $('cN').value.trim().replace(/\s+/g,' '); if (!n) return;
+  const dup = S.c.find(c => c.n.toLowerCase()===n.toLowerCase() && c!==editing);
+  if (dup) { $('cN').setCustomValidity('Magacan horey ayuu u jiraa'); $('cN').reportValidity(); return; }
+  const c = editing || {id:uid(), t:0};
+  c.n = n; c.p = $('cP').value.trim(); c.l = Math.max(0, +$('cL').value || 0); delete c.t;
+  if (!editing) S.c.push(c);
+  sel = c.id; $('dlg').close(); save(); render();
+};
+$('cN').oninput = () => $('cN').setCustomValidity('');
+
+$('det').onclick = e => {
+  const c = S.c.find(c => c.id===sel); if (!c) return;
+  const id = e.target.id;
+  if (id==='clD') { sel = null; render(); }
+  else if (id==='edC') openDlg(c);
+  else if (id==='newE') { $('eN').value = c.n; $('eA').focus(); $('ef').scrollIntoView({block:'center'}); }
+  else if (id==='pay') {
+    const b = bal(c.id); if (b <= 0) return;
+    const t = {id:uid(), c:c.id, ty:'p', a:Math.round(b*100)/100, x:'Bixin dhammaystiran', ts:Date.now()};
+    S.t.push(t); day = dk(Date.now()); save(); render();
+    toast(`${c.n} wuu bixiyay ${money(t.a)}`, () => { S.t = S.t.filter(x => x.id!==t.id); save(); render(); });
+  } else if (id==='rmC') {
+    const ci = S.c.indexOf(c), ts = S.t.filter(t => t.c===c.id);
+    S.c.splice(ci,1); S.t = S.t.filter(t => t.c!==c.id); sel = null; save(); render();
+    toast(`${c.n} iyo ${ts.length} dhaqdhaqaaq waa la tirtiray`, () => { S.c.splice(ci,0,c); S.t.push(...ts); sel = c.id; save(); render(); });
+  }
+};
+$('clrSample').onclick = () => {
+  const old = {c:S.c, t:S.t};
+  S.c = []; S.t = []; S.sample = false; sel = null; save(); render();
+  toast('Xogta tusaalaha waa la tirtiray', () => { S.c = old.c; S.t = old.t; S.sample = true; save(); render(); });
+};
+$('undo').onclick = () => { if (undoFn) { const f = undoFn; undoFn = null; f(); $('toast').classList.remove('on'); } };
+
+function csv(){
+  const q = v => '"' + String(v).replace(/"/g,'""') + '"';
+  const lines = [['Taariikh','Saac','Macmiil','Nooc','Qadar','Lacag','Faahfaahin'].join(',')];
+  for (const t of [...S.t].sort((a,b) => a.ts-b.ts)) lines.push([dk(t.ts), hm(t.ts), q(cName(t.c)), t.ty==='d'?'Deyn':'Bixin', t.a, cur(), q(t.x||'')].join(','));
+  lines.push(''); lines.push('Macmiil,Deynta taagan');
+  for (const c of S.c) lines.push(q(c.n) + ',' + bal(c.id).toFixed(2));
+  return lines.join('\n');
+}
+$('cpy').onclick = async () => { try { await navigator.clipboard.writeText(csv()); toast('Xogta waa la koobi gareeyay'); } catch(e) { toast('Koobiga lama oggolaan'); } };
+$('csv').onclick = async () => {
+  try {
+    const dl = await (window.claude && claude.use ? claude.use('downloads') : null);
+    if (!dl) throw 0;
+    await dl.save({filename:'buugga-deynta-'+dk(Date.now())+'.csv', data:csv()});
+  } catch(e) { toast('Soo dejintu ma shaqayn; isticmaal "Koobi garee"'); }
+};
+
+render();
+status('Lagu keydiyay qalabkan');
+if (window.claude && claude.use) claude.use('artifact').then(a => { art = a; if (a) { status('Diyaar'); if (pending) save(); } else status('Lagu keydiyay qalabkan oo keliya'); }).catch(() => {});
+setInterval(() => { const k = dk(Date.now()); if (render.k && render.k !== k && day === render.k) { day = k; } render.k = k; render(); }, 60000);
+render.k = dk(Date.now());
+}
+</script>
+</body>
+</html>
