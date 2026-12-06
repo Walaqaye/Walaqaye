@@ -144,7 +144,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
     <div><div class="eyebrow">BUUGGA DEYMAHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
     <div class="hmeta"><span id="hInfo"></span><span class="pill" id="sync">…</span></div>
   </div>
-  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Lagu leeyahay</button><button data-s="out" role="tab">Nala leeyahay</button></div></div>
+  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Lagu leeyahay</button><button data-s="out" role="tab">Deynta nagu qoran</button></div></div>
   <div class="wrap cwrap" id="cHead" hidden>
     <div class="cbar">
       <button class="sq" id="back" aria-label="Ku noqo liiska"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -278,9 +278,9 @@ const LB={
  in:{due:'Haraaga lagu leeyahay',dueS:n=>n+' macmiil oo deyn leh',owedS:'Wixii la qaatay oo dhan',paid:'La bixiyay',paidS:p=>p+'% deynta waa la soo celiyay',one:'macmiil',lateS:m=>m+' ayay ku leeyihiin',nw:'Macmiil cusub',col:'Macmiil',
    empty:'Weli macmiil ma jiro. Riix “Macmiil cusub” si aad u bilowdo.',payAmt:'Lacagta la bixiyay',payToast:'Qor lacagta la bixiyay',
    bal:['Haraaga lagu leeyahay','Horay ayuu u bixiyay — wuu idinku leeyahay','Deyn ma laha'],form:['Macmiil cusub','Wax ka beddel macmiilka'],rm:(n,m)=>n+' wuxuu wali ku leeyahay '+m+'. Ma hubtaa inaad tirtirto?'},
- out:{due:'Haraaga nala leeyahay',dueS:n=>n+' cid oo aan deyn u leenahay',owedS:'Alaabta/lacagta aan deynta ku qaadannay',paid:'Aan bixinnay',paidS:p=>p+'% waan bixinnay',one:'cid',lateS:m=>m+' ayaan ku leenahay',nw:'Cid cusub',col:'Cidda nala leh',
+ out:{due:'Haraaga nagu qoran',dueS:n=>n+' cid oo aan deyn u leenahay',owedS:'Alaabta/lacagta aan deynta ku qaadannay',paid:'Aan bixinnay',paidS:p=>p+'% waan bixinnay',one:'cid',lateS:m=>m+' ayaan ku leenahay',nw:'Cid cusub',col:'Cidda deynta nagu leh',
    empty:'Weli lama qorin cid aad deyn ku leedahay. Riix “Cid cusub” (alaab-qeybiye, shirkad ama qof).',payAmt:'Lacagta aan bixinnay',payToast:'Qor lacagta aad bixisay',
-   bal:['Haraaga nala leeyahay','Lacag dheeraad ah ayaan siinnay — way na ku leeyihiin','Deyn kuma lihin'],form:['Cid cusub (alaab-qeybiye)','Wax ka beddel'],rm:(n,m)=>'Weli waxaad '+n+' ku leedahay '+m+'. Ma hubtaa inaad tirtirto?'}};
+   bal:['Haraaga nagu qoran','Lacag dheeraad ah ayaan siinnay — way na ku leeyihiin','Deyn kuma lihin'],form:['Cid cusub (alaab-qeybiye)','Wax ka beddel'],rm:(n,m)=>'Weli waxaad '+n+' ku leedahay '+m+'. Ma hubtaa inaad tirtirto?'}};
 const lb=()=>LB[view.side];
 const money=n=>{const v=r2(n);return (v<0?'-':'')+set.cur+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});};
 const MON=['Jan','Feb','Mar','Abr','May','Jun','Lul','Ogo','Seb','Okt','Nof','Dis'];
@@ -591,7 +591,7 @@ async function download(name,text){
 }
 $('bJson').onclick=()=>download('deymaha-backup-'+today()+'.json',JSON.stringify({customers:current(),set},null,1));
 $('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Qeybta','Magaca','Telefoon','Taariikh','Nooc','Lacag','Alaabta / Sharaxaad','Tirtiran']];
-  customers('any').forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([sideOf(c.d)==='out'?'Nala leeyahay':'Lagu leeyahay',c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
+  customers('any').forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([sideOf(c.d)==='out'?'Deynta nagu qoran':'Lagu leeyahay',c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
   download('deymaha-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'));};
 $('bImp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(!d.customers)throw 0;}catch(e){return toast('Faylkan ma aha backup sax ah');}
@@ -717,12 +717,12 @@ async function drawReport(){
   x.fillStyle='#fff';x.fillRect(0,0,W,H);
   x.fillStyle=T;x.fillRect(0,0,W,190);
   const O=view.side==='out';
-  txt(O?'DEYMAHA NALA LEEYAHAY':'WARBIXINTA DEYNTA',P,72,'600 22px '+F,'rgba(255,255,255,.8)');
+  txt(O?'DEYNTA NAGU QORAN':'WARBIXINTA DEYNTA',P,72,'600 22px '+F,'rgba(255,255,255,.8)');
   txt(fit(shopName(),W-2*P-330,'800 50px '+F),P,132,'800 50px '+F,'#fff');
   txt('Taariikh: '+fmtDate(today()),W-P,108,'400 22px '+F,'rgba(255,255,255,.85)','right');
   txt((O?'Tirada: ':'Macaamiil: ')+l.length,W-P,142,'400 22px '+F,'rgba(255,255,255,.85)','right');
   const cw=(W-2*P-40)/3,cy=230;
-  [['WADARTA DEYNTA',sum('owed'),'#fff',T,'#d5dde0'],[O?'AAN BIXINNAY':'LA BIXIYAY',sum('paid'),'#eef7f0',G,'#cfe6d6'],[O?'HARAAGA NALA LEEYAHAY':'HARAAGA LAGU LEEYAHAY',sum('bal'),R,'#fff',null]].forEach(([lb,v,bg,fg,st],i)=>{
+  [['WADARTA DEYNTA',sum('owed'),'#fff',T,'#d5dde0'],[O?'AAN BIXINNAY':'LA BIXIYAY',sum('paid'),'#eef7f0',G,'#cfe6d6'],[O?'HARAAGA NAGU QORAN':'HARAAGA LAGU LEEYAHAY',sum('bal'),R,'#fff',null]].forEach(([lb,v,bg,fg,st],i)=>{
     const X=P+i*(cw+20);rr(X,cy,cw,130,14,bg,st);txt(lb,X+26,cy+46,'600 20px '+F,fg);txt(money(v),X+26,cy+104,'800 46px '+F,fg);});
   let y=420;
   const C={i:P+30,nm:P+80,ph:P+470,d:W-P-370,p:W-P-190,b:W-P-16};
@@ -746,7 +746,7 @@ async function drawReport(){
   txt(O?'Warbixin gudaha ah — deymaha dukaanku leeyahay.':'Fadlan deynta ku bixi waqtigeeda. Mahadsanid!',P,y+40,'400 20px '+F,'#6b7680');
   txt(shopName(),W-P,y+40,'600 20px '+F,T,'right');
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
-  download((O?'deymaha-nala-leeyahay-':'warbixinta-deynta-')+today()+'.png',blob);
+  download((O?'deynta-nagu-qoran-':'warbixinta-deynta-')+today()+'.png',blob);
 }
 $('repBtn').onclick=drawReport;
 $('invPick').onchange=drawInvoice;
