@@ -81,16 +81,43 @@ let store = null, loading = true, downloads = null;
 const saveLocal = () => { if (store) return; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
 const plain = o => JSON.parse(JSON.stringify(o));
 function failMsg(e){ return e && e.code==="quota_exceeded" ? "Kaydku waa buuxsamay – tirtir diiwaanno hore" : e && e.code==="invalid_argument" ? "Ma haysid ogolaansho aad wax ku beddesho" : "Lama kaydin – isku day mar kale"; }
+/* Products & suppliers: one document each.
+   Receipts, sales, payments, adjustments: one document PER DAY ({items:{id:record}}),
+   so the store's document cap is never reached and two devices can add on the same day
+   (update() merges nested objects instead of overwriting). A deleted item is set to null. */
+const EVENTS = new Set(["receipts","sales","payments","adjust"]);
+const dayOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || "");
+const legacy = {}; KINDS.forEach(k => legacy[k] = new Set());   // ids stored one-per-document by the first version
+let _stock = null; const dirty = () => { _stock = null; };
+async function putEvent(kind, rec){
+  if (legacy[kind].has(rec.id)) return store.collection(kind).doc(rec.id).set(plain(rec));
+  const ref = store.collection(kind).doc(rec.date), body = {items:{[rec.id]:plain(rec)}};
+  const snap = await ref.get();
+  if (snap.exists) await ref.update(body); else await ref.set(body);
+}
 async function put(kind, obj){
-  saveLocal(); if (!store) return true;
-  try { await store.collection(kind).doc(obj.id).set(plain(obj)); return true; }
-  catch(e){ toast("⚠ " + failMsg(e)); return false; }
+  dirty(); saveLocal(); if (!store) return true;
+  try {
+    if (EVENTS.has(kind)) await putEvent(kind, obj);
+    else await store.collection(kind).doc(obj.id).set(plain(obj));
+    return true;
+  } catch(e){ toast("⚠ " + failMsg(e)); return false; }
 }
-async function del(kind, id){
-  saveLocal(); if (!store) return true;
-  try { await store.collection(kind).doc(id).delete(); return true; }
-  catch(e){ toast("⚠ " + failMsg(e)); return false; }
+async function del(kind, id, rec){
+  dirty(); saveLocal(); if (!store) return true;
+  try {
+    if (EVENTS.has(kind) && !legacy[kind].has(id)) await store.collection(kind).doc(rec.date).update({items:{[id]:null}});
+    else await store.collection(kind).doc(id).delete();
+    return true;
+  } catch(e){ toast("⚠ " + failMsg(e)); return false; }
 }
+/* Submit guard: a double tap must never save the same sale twice */
+let busy = false;
+const once = fn => async e => {
+  e.preventDefault(); if (busy) return; busy = true;
+  const btns = [...e.target.querySelectorAll("button:not([type=button])")]; btns.forEach(b => b.disabled = true);
+  try { await fn(e); } finally { busy = false; btns.forEach(b => b.disabled = false); }
+};
 async function putSettings(){
   saveLocal(); if (!store) return;
   try { await store.doc("meta/settings").set(plain(db.settings)); } catch(e){ toast("⚠ " + failMsg(e)); }
@@ -110,7 +137,7 @@ function ask(msg, {ok="Haa", cancel="Maya", input=false, title="Xaqiiji"}={}){
 }
 const tell = (msg, title="Ogeysiis") => ask(msg, {ok:"Waa hagaag", cancel:"", title});
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-const today = () => new Date().toISOString().slice(0,10);
+const today = () => { const d = new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const num = v => { const n = parseFloat(v); return isFinite(n) ? n : 0; };
 const r2 = n => Math.round(n*100)/100;
@@ -125,17 +152,20 @@ function toast(m){ const t=$("#toast"); t.textContent=m; t.classList.add("show")
    Tirada = soo-qaadasho − iib ± hagaajin.
    Qiimaha celceliska (average cost) waxaa la cusbooneysiiyaa marka alaab la soo qaato. */
 function stockOf(pid){
-  const ev = [];
-  db.receipts.forEach(r => r.lines.forEach(l => l.pid===pid && ev.push({d:r.date,t:r.ts,q:num(l.qty),c:num(l.cost)})));
-  db.sales.forEach(s => s.lines.forEach(l => l.pid===pid && ev.push({d:s.date,t:s.ts,q:-num(l.qty)})));
-  db.adjust.forEach(a => a.pid===pid && ev.push({d:a.date,t:a.ts,q:num(a.qty)}));
-  ev.sort((a,b)=> a.d<b.d?-1:a.d>b.d?1:a.t-b.t);
-  let q=0, avg=0;
-  for (const e of ev){
-    if (e.c !== undefined){ const base=Math.max(q,0); avg = base+e.q>0 ? (base*avg + e.q*e.c)/(base+e.q) : e.c; }
-    q += e.q;
+  if (!_stock){
+    const ev = [];
+    db.receipts.forEach(r => r.lines.forEach(l => ev.push({p:l.pid,d:r.date,t:r.ts,q:num(l.qty),c:num(l.cost)})));
+    db.sales.forEach(s => s.lines.forEach(l => ev.push({p:l.pid,d:s.date,t:s.ts,q:-num(l.qty)})));
+    db.adjust.forEach(a => ev.push({p:a.pid,d:a.date,t:a.ts,q:num(a.qty)}));
+    ev.sort((a,b)=> a.d<b.d?-1:a.d>b.d?1:a.t-b.t);
+    _stock = new Map();
+    for (const e of ev){
+      const s = _stock.get(e.p) || {q:0, avg:0};
+      if (e.c !== undefined){ const base=Math.max(s.q,0); s.avg = base+e.q>0 ? (base*s.avg + e.q*e.c)/(base+e.q) : e.c; }
+      s.q += e.q; _stock.set(e.p, s);
+    }
   }
-  return {q, avg};
+  return _stock.get(pid) || {q:0, avg:0};
 }
 function supplierBalance(sid){
   let owed=0;
@@ -149,6 +179,7 @@ let view = "dash";
 const views = {};
 function go(v){ view=v; document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); window.scrollTo(0,0); }
 function render(){
+  dirty();
   $("#shopName").textContent = db.settings.shop;
   if (loading){ $("#app").innerHTML = `<div class="card empty">Xogta waa la soo rarayaa…</div>`; return; }
   $("#app").innerHTML = (store ? "" : `<div class="card" style="background:#fef3c7;border-color:#fde68a">Xogtu waxay ku kaydsan tahay browser-kan oo keliya. Soo deji backup si joogto ah (Dejinta).</div>`) + views[view]();
@@ -255,9 +286,9 @@ views.receive = () => {
 };
 views.receive.after = () => {
   bindLines("receive");
-  $("#f").onsubmit = async e => {
-    e.preventDefault();
+  $("#f").onsubmit = once(async e => {
     const fd = Object.fromEntries(new FormData(e.target));
+    if (!dayOk(fd.date)) return toast("Taariikhda sax geli");
     const good = lines.filter(l=>l.pid && num(l.qty)>0).map(l=>({pid:l.pid,qty:num(l.qty),cost:num(l.cost)}));
     if (!good.length) return toast("Ku dar ugu yaraan hal alaab oo tirada leh");
     if (lines.some(l=>l.pid && num(l.qty)>0 && l.cost==="")) { if(!await ask("Alaab qaar qiimo ma laha (0). Sii wad?")) return; }
@@ -267,9 +298,9 @@ views.receive.after = () => {
     const rec = {id:uid(),ts:Date.now(),date:fd.date,sid:fd.sid,ref:fd.ref,note:fd.note,lines:good,total,paid};
     db.receipts.push(rec);
     if (!await put("receipts", rec)) { db.receipts.pop(); return; }
-    for (const l of good){ const p=P(l.pid); if (p.lastCost!==l.cost){ p.lastCost=l.cost; await put("products", p); } }
     lines=[]; toast("✔ Waa la kaydiyay"); go("dash");
-  };
+    for (const l of good){ const p=P(l.pid); if (p && p.lastCost!==l.cost){ p.lastCost=l.cost; await put("products", p); } }
+  });
 };
 
 views.sell = () => {
@@ -284,10 +315,11 @@ views.sell = () => {
 };
 views.sell.after = () => {
   bindLines("sell");
-  $("#f").onsubmit = async e => {
-    e.preventDefault();
+  $("#f").onsubmit = once(async e => {
     const fd = Object.fromEntries(new FormData(e.target));
-    const good = lines.filter(l=>l.pid && num(l.qty)>0).map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price),cost:r2(stockOf(l.pid).avg)}));
+    if (!dayOk(fd.date)) return toast("Taariikhda sax geli");
+    dirty();
+    const good = lines.filter(l=>l.pid && num(l.qty)>0).map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price),cost:Math.round(stockOf(l.pid).avg*1e4)/1e4}));
     if (!good.length) return toast("Ku dar ugu yaraan hal alaab");
     const need = {}; good.forEach(l=>need[l.pid]=(need[l.pid]||0)+l.qty);
     const short = Object.entries(need).filter(([pid,q])=>stockOf(pid).q < q);
@@ -296,7 +328,7 @@ views.sell.after = () => {
     const sale = {id:uid(),ts:Date.now(),date:fd.date,cust:fd.cust,lines:good,total};
     db.sales.push(sale);
     if (!await put("sales", sale)) { db.sales.pop(); return; } lines=[]; toast("✔ Iibka waa la kaydiyay"); go("dash");
-  };
+  });
 };
 
 let stockQ = "";
@@ -335,20 +367,22 @@ function productDialog(id, cb){
   <label>Digniin marka uu ka yaraado<input type="number" step="any" min="0" name="min" value="${esc(p.min)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#pf").onsubmit = async e => {
-    e.preventDefault();
+  $("#pf").onsubmit = once(async e => {
     const fd = Object.fromEntries(new FormData(e.target)); fd.name = fd.name.trim();
     if (db.products.some(x=>x.id!==id && x.name.toLowerCase()===fd.name.toLowerCase())) return toast("Alaab magacaas leh horay ayay u jirtaa");
-    let obj; if (id){ obj = Object.assign(P(id), fd); } else { obj = {id:uid(),...fd}; db.products.push(obj); }
-    if (!await put("products", obj)) return; dlg.close(); toast("✔ Waa la kaydiyay");
+    if (!fd.name) return toast("Magaca geli");
+    const obj = id ? {...P(id), ...fd} : {id:uid(), ...fd};
+    if (!await put("products", obj)) return;
+    const i = db.products.findIndex(x=>x.id===obj.id); if (i<0) db.products.push(obj); else db.products[i] = obj;
+    dlg.close(); toast("✔ Waa la kaydiyay");
     if (cb) cb(obj); else render();
-  };
+  });
 }
 async function delProduct(id){
   const used = db.receipts.some(r=>r.lines.some(l=>l.pid===id)) || db.sales.some(s=>s.lines.some(l=>l.pid===id)) || db.adjust.some(a=>a.pid===id);
   if (used) return tell("Alaabtan lama tirtiri karo sababtoo ah waxay ku jirtaa diiwaanno hore. Wax ka beddel magaca haddii loo baahdo.");
   if (!await ask("Ma hubtaa inaad tirtirto alaabtan?")) return;
-  db.products = db.products.filter(p=>p.id!==id); await del("products", id); render();
+  if (!await del("products", id)) return; db.products = db.products.filter(p=>p.id!==id); render();
 }
 function adjustDialog(pid){
   const p = P(pid), s = stockOf(pid);
@@ -358,9 +392,9 @@ function adjustDialog(pid){
   <label>Sababta<input name="why" placeholder="tusaale: jabay, dhacay, tirin"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#af").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); const d=num(fd.real)-s.q;
+  $("#af").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); const d=num(fd.real)-s.q;
     if (Math.abs(d)<1e-9){ dlg.close(); return; }
-    const a={id:uid(),ts:Date.now(),date:today(),pid,qty:d,why:fd.why}; db.adjust.push(a); if(!await put("adjust",a)){db.adjust.pop();return;} dlg.close(); toast("✔ Kaydka waa la hagaajiyay"); render(); };
+    const a={id:uid(),ts:Date.now(),date:today(),pid,qty:d,why:fd.why}; db.adjust.push(a); if(!await put("adjust",a)){db.adjust.pop();return;} dlg.close(); toast("✔ Kaydka waa la hagaajiyay"); render(); });
 }
 
 views.suppliers = () => `<div class="card"><h2>🚚 Iibiyeyaasha (Suppliers)</h2>
@@ -368,7 +402,7 @@ views.suppliers = () => `<div class="card"><h2>🚚 Iibiyeyaasha (Suppliers)</h2
   ${db.suppliers.length?`<div class="wrap"><table><tr><th>Magaca</th><th>Telefoonka</th><th class="n">Wadarta la soo iibsaday</th><th class="n">Deynta</th><th></th></tr>
   ${db.suppliers.map(s=>{const b=supplierBalance(s.id);const t=db.receipts.filter(r=>r.sid===s.id).reduce((a,r)=>a+r.total,0);
    return `<tr><td>${esc(s.name)}</td><td>${esc(s.phone||"")}</td><td class="n">${money(t)}</td><td class="n">${b>0?`<span class="tag debt">${money(b)}</span>`:money(b)}</td>
-   <td class="right">${b>0?`<button class="btn sm" onclick="payDialog('${s.id}')">Bixi</button> `:""}<button class="btn sm sec" onclick="supplierDialog('${s.id}')">Wax ka beddel</button></td></tr>`}).join("")}</table></div>`
+   <td class="right">${b>0?`<button class="btn sm" onclick="payDialog('${s.id}')">Bixi</button> `:""}<button class="btn sm sec" onclick="supplierDialog('${s.id}')">Wax ka beddel</button> <button class="btn sm del" onclick="delSupplier('${s.id}')">Tirtir</button></td></tr>`}).join("")}</table></div>`
   :`<div class="empty">Weli iibiye lama diiwaangelin.</div>`}</div>`;
 
 function supplierDialog(id){
@@ -378,8 +412,15 @@ function supplierDialog(id){
   <div class="row"><label>Qoraal<input name="note" value="${esc(s.note)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#sf").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
-    let o; if (id) o=Object.assign(S(id),fd); else { o={id:uid(),...fd}; db.suppliers.push(o); } if(!await put("suppliers",o)) return; dlg.close(); toast("✔ Waa la kaydiyay"); render(); };
+  $("#sf").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); fd.name=fd.name.trim(); if(!fd.name) return toast("Magaca geli");
+    const o = id ? {...S(id), ...fd} : {id:uid(), ...fd}; if(!await put("suppliers",o)) return;
+    const i = db.suppliers.findIndex(x=>x.id===o.id); if (i<0) db.suppliers.push(o); else db.suppliers[i] = o;
+    dlg.close(); toast("✔ Waa la kaydiyay"); render(); });
+}
+async function delSupplier(id){
+  if (db.receipts.some(r=>r.sid===id) || db.payments.some(p=>p.sid===id)) return tell("Iibiyahan lama tirtiri karo sababtoo ah wuxuu ku jiraa diiwaanno hore.");
+  if (!await ask("Ma hubtaa inaad tirtirto iibiyahan?")) return;
+  if (!await del("suppliers", id)) return; db.suppliers = db.suppliers.filter(s=>s.id!==id); render();
 }
 function payDialog(sid){
   const b = supplierBalance(sid);
@@ -387,9 +428,9 @@ function payDialog(sid){
   <form id="yf"><div class="row"><label>Lacagta<input type="number" step="any" min="0.01" name="amount" required value="${b}"></label><label>Taariikhda<input type="date" name="date" value="${today()}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#yf").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
+  $("#yf").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); if (!dayOk(fd.date)) return toast("Taariikhda sax geli");
     if (num(fd.amount)>b+0.001) return toast("Lacagtu way ka badan tahay deynta");
-    const y={id:uid(),ts:Date.now(),date:fd.date,sid,amount:num(fd.amount)}; db.payments.push(y); if(!await put("payments",y)){db.payments.pop();return;} dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); };
+    const y={id:uid(),ts:Date.now(),date:fd.date,sid,amount:num(fd.amount)}; db.payments.push(y); if(!await put("payments",y)){db.payments.pop();return;} dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); });
 }
 
 let histFrom = "", histTo = "", histType = "all";
@@ -404,30 +445,34 @@ views.history = () => {
   return `<div class="card"><h2>🕘 Taariikhda</h2>
   <div class="toolbar"><select id="ht"><option value="all">Dhammaan</option>${Object.entries(L).map(([k,v])=>`<option value="${k}" ${histType===k?"selected":""}>${v}</option>`).join("")}</select>
    <label style="flex:0">Laga bilaabo<input type="date" id="hf" value="${histFrom}"></label><label style="flex:0">Ilaa<input type="date" id="hto" value="${histTo}"></label></div>
+  ${f.length>300?`<p class="muted">Waxaa la muujiyay 300 ka ugu dambeeyay (${f.length} ayaa jira). Isticmaal taariikhaha si aad u shaandhayso.</p>`:""}
   ${f.length?`<div class="wrap"><table><tr><th>Taariikh</th><th>Nooca</th><th>Qofka</th><th>Faahfaahin</th><th class="n">Lacag</th><th></th></tr>
-  ${f.map(x=>`<tr><td>${x.d}</td><td>${L[x.t]}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td class="n">${x.amt==null?"":money(x.amt)}</td><td><button class="btn sm del" onclick="delRecord('${x.t}','${x.id}')">Tirtir</button></td></tr>`).join("")}</table></div>`
+  ${f.slice(0,300).map(x=>`<tr><td>${esc(x.d)}</td><td>${L[x.t]}</td><td>${esc(x.who)}</td><td>${esc(x.what)}</td><td class="n">${x.amt==null?"":money(x.amt)}</td><td><button class="btn sm del" onclick="delRecord('${x.t}','${x.id}')">Tirtir</button></td></tr>`).join("")}</table></div>`
   :`<div class="empty">Wax diiwaan ah ma jiraan.</div>`}</div>`;
 };
 views.history.after = () => { $("#ht").onchange=e=>{histType=e.target.value;render()}; $("#hf").onchange=e=>{histFrom=e.target.value;render()}; $("#hto").onchange=e=>{histTo=e.target.value;render()}; };
 async function delRecord(t,id){
   if (!await ask("Ma hubtaa? Tirtiriddu waxay beddeli doontaa kaydka iyo deynta.")) return;
-  const k={r:"receipts",s:"sales",p:"payments",a:"adjust"}[t]; db[k]=db[k].filter(x=>x.id!==id); if (await del(k,id)) toast("Waa la tirtiray"); render();
+  const k={r:"receipts",s:"sales",p:"payments",a:"adjust"}[t]; const rec=db[k].find(x=>x.id===id); if (!rec) return;
+  if (!await del(k,id,rec)) return; db[k]=db[k].filter(x=>x.id!==id); toast("Waa la tirtiray"); render();
 }
 
 views.settings = () => `<div class="card"><h2>⚙️ Dejinta</h2>
   <form id="stf"><div class="row"><label>Magaca dukaanka<input name="shop" value="${esc(db.settings.shop)}"></label><label>Calaamadda lacagta<input name="cur" value="${esc(db.settings.cur)}" placeholder="$"></label></div>
   <button class="btn">Kaydi</button></form></div>
   <div class="card"><h2>💾 Kayd-celin (Backup)</h2>
-  <p class="muted">Xogtu waxay ku jirtaa <b>browser-kan oo keliya</b>. Haddii la tirtiro taariikhda browser-ka ama qalabka la beddelo, xogtu way lumaysaa. Soo deji backup si joogto ah (ugu yaraan toddobaadkii).</p>
+  <p class="muted">${store ? "Xogtu waxay ku kaydsan tahay server-ka Claude, waxayna ka muuqataa qalab kasta oo akoonkaaga ah. Haddana soo deji backup toddobaad kasta: haddii boggan la tirtiro, xogtuna way la tirtirmaysaa." : "Xogtu waxay ku jirtaa <b>browser-kan oo keliya</b>. Haddii la tirtiro taariikhda browser-ka ama qalabka la beddelo, xogtu way lumaysaa. Soo deji backup si joogto ah (ugu yaraan toddobaadkii)."}</p>
   <div class="toolbar"><button class="btn" onclick="backup()">Soo deji backup (JSON)</button>
   <label class="btn sec" style="flex:0;display:inline-block;color:var(--ink)">Soo celi backup<input type="file" accept=".json" id="restore" hidden></label>
   <button class="btn del" onclick="wipe()">Tirtir dhammaan xogta</button></div></div>`;
 views.settings.after = () => {
-  $("#stf").onsubmit = e => { e.preventDefault(); Object.assign(db.settings, Object.fromEntries(new FormData(e.target))); putSettings(); toast("✔ Waa la kaydiyay"); render(); };
+  $("#stf").onsubmit = once(async e => { Object.assign(db.settings, Object.fromEntries(new FormData(e.target))); await putSettings(); toast("✔ Waa la kaydiyay"); render(); });
   $("#restore").onchange = async e => { const f=e.target.files[0]; if(!f) return;
     try { const d=JSON.parse(await f.text()); if(!Array.isArray(d.products)) throw 0;
       if(!await ask("Tani waxay beddeli doontaa xogta hadda jirta. Sii wad?")) return;
-      await replaceAll(Object.assign(blank(),d)); toast("✔ Backup-ka waa la soo celiyay"); go("dash"); } catch { tell("Faylkan ma aha backup sax ah."); } };
+      const nd = Object.assign(blank(), d); nd.settings = Object.assign(blank().settings, d.settings||{});
+      KINDS.forEach(k => { if (!Array.isArray(nd[k])) nd[k] = []; });
+      await replaceAll(nd); toast("✔ Backup-ka waa la soo celiyay"); go("dash"); } catch { tell("Faylkan ma aha backup sax ah."); } };
 };
 async function download(name, text, type){
   if (downloads){
@@ -440,14 +485,24 @@ async function download(name, text, type){
 /* Replace every record (restore / wipe), one write at a time */
 async function replaceAll(next){
   const old = db; db = next;
+  dirty();
   if (store){
-    toast("Waa la kaydinayaa…");
-    for (const k of KINDS){
-      const keep = new Set(next[k].map(x=>x.id));
-      for (const x of old[k]) if (!keep.has(x.id)) await del(k, x.id);
-      for (const x of next[k]) await put(k, x);
-    }
-    await putSettings();
+    toast("Waa la kaydinayaa… ha xirin boggan");
+    try {
+      for (const k of KINDS){
+        const want = new Map();   // docId -> body
+        for (const x of next[k]){
+          if (EVENTS.has(k)){ const day = dayOk(x.date) ? x.date : today(); x.date = day;
+            const b = want.get(day) || {items:{}}; b.items[x.id] = plain(x); want.set(day, b); }
+          else want.set(x.id, plain(x));
+        }
+        const have = await store.collection(k).get();
+        for (const d of have.docs) if (!want.has(d.id)) await store.collection(k).doc(d.id).delete();
+        for (const [id, body] of want) await store.collection(k).doc(id).set(body);
+        legacy[k].clear();
+      }
+      await putSettings();
+    } catch(e){ tell("Qayb xogta ka mid ah lama kaydin: " + failMsg(e) + ". Isku day mar kale."); }
   } else saveLocal();
 }
 function backup(){ download(`dukaan-backup-${today()}.json`, JSON.stringify(db,null,1), "application/json"); }
@@ -477,7 +532,15 @@ render();
   };
   const onErr = key => e => { arrived(key); toast("⚠ Xogta qaar lama soo rarin (" + (e && e.code || "khalad") + ")"); };
   KINDS.forEach(k => store.collection(k).onSnapshot(
-    snap => { db[k] = snap.docs.map(d => structuredClone(d.data())); arrived(k); }, onErr(k)));
+    snap => {
+      const out = []; legacy[k].clear();
+      for (const d of snap.docs){
+        const v = d.data(); if (!v) continue;
+        if (EVENTS.has(k) && v.items){ for (const r of Object.values(v.items)) if (r) out.push(structuredClone(r)); }
+        else if (v.id){ out.push(structuredClone(v)); if (EVENTS.has(k)) legacy[k].add(v.id); }
+      }
+      db[k] = out; dirty(); arrived(k);
+    }, onErr(k)));
   store.doc("meta/settings").onSnapshot(
     snap => { db.settings = Object.assign(blank().settings, snap.exists ? structuredClone(snap.data()) : {}); arrived("settings"); }, onErr("settings"));
 })();
