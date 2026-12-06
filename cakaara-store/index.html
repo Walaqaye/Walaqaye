@@ -61,12 +61,15 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .chip .av svg{width:20px;height:20px}
 .chip{cursor:pointer}.chip[data-st=ok] .av{background:#dcf5e5;color:#11873d}.chip[data-st=warn] .av{background:#ffe9c9;color:#8a5a00}
 /* figure cards */
-.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px;margin-bottom:26px}
-.k{display:flex;align-items:center;gap:18px;border-radius:16px;padding:22px 22px;background:var(--paper);border:1.5px solid var(--line);box-shadow:0 4px 16px rgba(20,50,120,.07)}
-.k .ic{width:56px;height:56px;flex:none;display:grid;place-items:center}
-.k .ic svg{width:48px;height:48px;stroke-width:1.9}
-.k .l{font-size:17px;font-weight:700;color:var(--ink);line-height:1.25}
-.k .v{font-size:clamp(26px,2.5vw,38px);font-weight:800;line-height:1.15;margin-top:4px}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-bottom:26px}
+/* icon + label share the top row, the figure sits under both, so every card reads the same way at any width */
+.k{container-type:inline-size;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;column-gap:12px;row-gap:12px;border-radius:16px;padding:20px 22px;background:var(--paper);border:1.5px solid var(--line);box-shadow:0 4px 16px rgba(20,50,120,.07)}
+.k>div:last-child{display:contents}
+.k .ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:#eef1f8}
+.k .ic svg{width:26px;height:26px;stroke-width:2}
+.k .l{font-size:16px;font-weight:700;color:var(--ink);line-height:1.25}
+.k .v{grid-column:1/-1;font-size:clamp(24px,14cqi,38px);font-weight:800;line-height:1.1}
+.k.due .ic,.k.late .ic{background:#fde7ea}.k.paid .ic{background:#e2f5e9}
 .k.due{background:linear-gradient(135deg,#fff 30%,var(--redBg));border-color:var(--redL)}.k.due .ic,.k.due .v{color:var(--red)}
 .k.paid{background:linear-gradient(135deg,#fff 30%,var(--grnBg));border-color:var(--grnL)}.k.paid .v{color:var(--grn)}
 .k.cnt{background:linear-gradient(135deg,#fff 30%,#eef1f8)}.k.cnt .ic,.k.cnt .v{color:var(--blue)}
@@ -150,7 +153,9 @@ h2.ht{font-size:22px;margin:0 0 2px;color:var(--navy)}
 .toast.on{opacity:1}
 .bnav{display:none}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:1200px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}.cgrid{grid-template-columns:minmax(0,1fr)}.cgrid>*{max-width:760px}}
+.k.cnt .ic{background:#e6ebf6}
+@media(max-width:1100px){.kp{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1200px){.cgrid{grid-template-columns:minmax(0,1fr)}.cgrid>*{max-width:760px}}
 @media(max-width:900px){
   .app{display:block}.side{display:none}
   .main{padding:18px 14px 110px}
@@ -167,8 +172,8 @@ h2.ht{font-size:22px;margin:0 0 2px;color:var(--navy)}
   body.incust #bell,body.incust .chip{display:none}
   .iconb,.chip{width:48px;height:48px;min-height:48px;border-radius:12px}.chip{width:auto}
   .kp{gap:12px;margin-bottom:18px}
-  .k{padding:14px;gap:10px;flex-direction:column;align-items:flex-start}
-  .k .ic{width:36px;height:36px}.k .ic svg{width:32px;height:32px}.k .l{font-size:15px}
+  .k{padding:14px;column-gap:10px;row-gap:10px}
+  .k .ic{width:36px;height:36px;border-radius:10px}.k .ic svg{width:22px;height:22px}.k .l{font-size:14.5px}
   .bar{gap:10px;flex-wrap:wrap}.pri{flex:1 1 100%}
   .seg{flex-wrap:nowrap}.seg button{flex:1 1 auto;padding:0 8px;font-size:15px;white-space:nowrap}
   .c-ph,.c-d,.c-p,.who small.c-ph{display:none}.mob,.who small.mob{display:block}
