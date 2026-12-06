@@ -41,6 +41,9 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sq{width:48px;height:48px;padding:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff}
 .cmeta{opacity:.85;font-size:16px;margin-top:2px}
 .top.cust{padding:20px 0 96px}
+.side{display:inline-flex;background:rgba(255,255,255,.12);border-radius:14px;padding:4px;gap:2px;margin-top:20px}
+.side button{background:none;color:rgba(255,255,255,.85);min-height:44px;padding:6px 20px;border-radius:10px;font-weight:600}
+.side button.on{background:#fff;color:#134e5e}
 /* summary cards */
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
 .k{background:var(--paper);border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(16,40,48,.07);border:2px solid transparent}
@@ -122,6 +125,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:700px){
+  .side{display:flex}.side button{flex:1 1 0;padding:6px 8px}
   .top{padding:24px 0 96px}.hd{align-items:flex-start}
   .kp{margin-top:-80px}.k{padding:14px 16px}.k .l{font-size:13px}.k .s{font-size:12.5px}
   .c-lp,.c-d,.c-p{display:none}.mob{display:block;margin-top:4px}
@@ -140,6 +144,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
     <div><div class="eyebrow">BUUGGA DEYMAHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
     <div class="hmeta"><span id="hInfo"></span><span class="pill" id="sync">…</span></div>
   </div>
+  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Lagu leeyahay</button><button data-s="out" role="tab">Nala leeyahay</button></div></div>
   <div class="wrap cwrap" id="cHead" hidden>
     <div class="cbar">
       <button class="sq" id="back" aria-label="Ku noqo liiska"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -152,15 +157,15 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 
 <section id="vList" class="wrap">
   <div class="kp">
-    <div class="k due"><div class="l">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
-    <div class="k"><div class="l">Wadarta deynta</div><div class="v num" id="tOwed">$0.00</div><div class="s">Wixii la qaatay oo dhan</div></div>
-    <div class="k paid"><div class="l">La bixiyay</div><div class="v num" id="tPaid">$0.00</div><div class="s" id="kPaidS"></div></div>
+    <div class="k due"><div class="l" id="kDueL">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
+    <div class="k"><div class="l">Wadarta deynta</div><div class="v num" id="tOwed">$0.00</div><div class="s" id="kOwedS">Wixii la qaatay oo dhan</div></div>
+    <div class="k paid"><div class="l" id="kPaidL">La bixiyay</div><div class="v num" id="tPaid">$0.00</div><div class="s" id="kPaidS"></div></div>
     <div class="k late"><div class="l">Dib u dhacay (30+ maalin)</div><div class="v" id="kLateN">0 macmiil</div><div class="s" id="kLateS"></div></div>
   </div>
   <div class="note" id="note"></div>
   <div class="bar">
     <div class="search"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Raadi magac ama telefoon..." autocomplete="off" aria-label="Raadi"></div>
-    <button class="pri" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Macmiil cusub</button>
+    <button class="pri" id="newBtn"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span id="newL">Macmiil cusub</span></button>
   </div>
   <div class="bar2">
     <div class="seg" id="chips">
@@ -206,7 +211,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
       <div class="itot"><button class="dashed" id="addItem">+ Alaab kale</button><b class="num" id="iTotal"></b></div>
     </div>
     <div id="payBox" hidden>
-      <label for="eAmt" style="margin-top:0">Lacagta la bixiyay</label>
+      <label for="eAmt" style="margin-top:0" id="eAmtL">Lacagta la bixiyay</label>
       <input id="eAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="0.00" style="min-height:56px;font-size:22px;font-weight:700;margin-bottom:12px">
     </div>
     <div class="two">
@@ -266,7 +271,17 @@ const daysSince=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:
 
 let server={},outbox=[],set={cur:'$',shop:''};
 let MODE='start',DB=null,UID=null,loaded=false,flushing=false,netErr=null;
-let view={cid:null,f:'owe',q:''};
+let view={cid:null,f:'owe',q:'',side:'in'};
+try{if(sessionStorage.getItem('deymo-side')==='out')view.side='out';}catch(e){}
+const sideOf=d=>d&&d.kind==='sup'?'out':'in';
+const LB={
+ in:{due:'Haraaga lagu leeyahay',dueS:n=>n+' macmiil oo deyn leh',owedS:'Wixii la qaatay oo dhan',paid:'La bixiyay',paidS:p=>p+'% deynta waa la soo celiyay',one:'macmiil',lateS:m=>m+' ayay ku leeyihiin',nw:'Macmiil cusub',col:'Macmiil',
+   empty:'Weli macmiil ma jiro. Riix “Macmiil cusub” si aad u bilowdo.',payAmt:'Lacagta la bixiyay',payToast:'Qor lacagta la bixiyay',
+   bal:['Haraaga lagu leeyahay','Horay ayuu u bixiyay — wuu idinku leeyahay','Deyn ma laha'],form:['Macmiil cusub','Wax ka beddel macmiilka'],rm:(n,m)=>n+' wuxuu wali ku leeyahay '+m+'. Ma hubtaa inaad tirtirto?'},
+ out:{due:'Haraaga nala leeyahay',dueS:n=>n+' cid oo aan deyn u leenahay',owedS:'Alaabta/lacagta aan deynta ku qaadannay',paid:'Aan bixinnay',paidS:p=>p+'% waan bixinnay',one:'cid',lateS:m=>m+' ayaan ku leenahay',nw:'Cid cusub',col:'Cidda nala leh',
+   empty:'Weli lama qorin cid aad deyn ku leedahay. Riix “Cid cusub” (alaab-qeybiye, shirkad ama qof).',payAmt:'Lacagta aan bixinnay',payToast:'Qor lacagta aad bixisay',
+   bal:['Haraaga nala leeyahay','Lacag dheeraad ah ayaan siinnay — way na ku leeyihiin','Deyn kuma lihin'],form:['Cid cusub (alaab-qeybiye)','Wax ka beddel'],rm:(n,m)=>'Weli waxaad '+n+' ku leedahay '+m+'. Ma hubtaa inaad tirtirto?'}};
+const lb=()=>LB[view.side];
 const money=n=>{const v=r2(n);return (v<0?'-':'')+set.cur+Math.abs(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});};
 const MON=['Jan','Feb','Mar','Abr','May','Jun','Lul','Ogo','Seb','Okt','Nof','Dis'];
 const fmtDate=d=>{const [y,m,dd]=String(d).split('-');return (+dd)+' '+MON[+m-1]+' '+y;};
@@ -283,7 +298,7 @@ try{const c=JSON.parse(localStorage.getItem(LS));if(c){server=c.server||{};outbo
 /* ---- operations merge by id, so retries and two devices never wipe each other ---- */
 function apply(d,op){
   d=d?clone(d):{name:'',phone:'',note:'',entries:[]};d.entries=d.entries||[];
-  if(op.t==='cust'){d.name=op.name;d.phone=op.phone;d.note=op.note;d.removed=false;}
+  if(op.t==='cust'){d.name=op.name;d.phone=op.phone;d.note=op.note;d.removed=false;if(op.kind)d.kind=op.kind;}
   else if(op.t==='add'){if(!d.entries.some(e=>e.id===op.e.id))d.entries.push(op.e);}
   else if(op.t==='del'){const e=d.entries.find(e=>e.id===op.id);if(e)e.del=true;}
   else if(op.t==='undel'){const e=d.entries.find(e=>e.id===op.id);if(e)e.del=false;}
@@ -355,7 +370,7 @@ function stats(d){
   bal=r2(bal);const ref=lastPay||first;
   return{bal,owed:r2(owed),paid:r2(paid),last,lastPay,late:bal>0&&!!ref&&daysSince(ref)>30,since:ref?daysSince(ref):0};
 }
-const customers=()=>Object.entries(current()).filter(([,d])=>!d.removed).map(([id,d])=>({id,d,s:stats(d)}));
+const customers=(side=view.side)=>Object.entries(current()).filter(([,d])=>!d.removed&&(side==='any'||sideOf(d)===side)).map(([id,d])=>({id,d,s:stats(d)}));
 
 function waNumber(p){let n=String(p||'').replace(/\D/g,'');if(!n)return'';if(n.startsWith('00'))n=n.slice(2);if(n.startsWith('0'))n=n.slice(1);if(n.length<=9)n='252'+n;return n;}
 
@@ -371,21 +386,23 @@ function render(){
   const sum=(l,k)=>r2(l.reduce((a,c)=>a+c.s[k],0));
   const owing=all.filter(c=>c.s.bal>0),late=all.filter(c=>c.s.late);
   const tOwed=sum(all,'owed'),tPaid=sum(all,'paid');
-  $('total').textContent=money(sum(owing,'bal'));$('kDueS').textContent=owing.length+' macmiil oo deyn leh';
+  const L=lb();$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
+  document.querySelectorAll('#side button').forEach(b=>b.classList.toggle('on',b.dataset.s===view.side));
+  $('total').textContent=money(sum(owing,'bal'));$('kDueS').textContent=L.dueS(owing.length);
   $('tOwed').textContent=money(tOwed);
-  $('tPaid').textContent=money(tPaid);$('kPaidS').textContent=(tOwed?Math.round(tPaid/tOwed*100):0)+'% deynta waa la soo celiyay';
-  $('kLateN').textContent=late.length+' macmiil';$('kLateS').textContent=late.length?money(sum(late,'bal'))+' ayay ku leeyihiin':'Cidna dib uma dhicin';
+  $('tPaid').textContent=money(tPaid);$('kPaidS').textContent=L.paidS(tOwed?Math.round(tPaid/tOwed*100):0);
+  $('kLateN').textContent=late.length+' '+L.one;$('kLateS').textContent=late.length?L.lateS(money(sum(late,'bal'))):'Cidna dib uma dhicin';
   $('nOwe').textContent=owing.length;$('nLate').textContent=late.length;$('nAll').textContent=all.length;
-  $('hInfo').textContent=fmtDate(today())+' · '+all.length+' macmiil';
+  $('hInfo').textContent=fmtDate(today())+' · '+all.length+' '+L.one;
   $('shopTitle').textContent=shopName();
   status();
   if(view.cid)return renderCust();
   const l=listed(all);
   const dash='<span class="dash">—</span>';
-  $('list').innerHTML=l.length?'<thead><tr><th>Macmiil</th><th class="c-lp">Bixintii u dambeysay</th><th class="n c-d">Deyn</th><th class="n c-p">La bixiyay</th><th class="n">Haraaga</th></tr></thead><tbody>'+
+  $('list').innerHTML=l.length?'<thead><tr><th>'+L.col+'</th><th class="c-lp">Bixintii u dambeysay</th><th class="n c-d">Deyn</th><th class="n c-p">La bixiyay</th><th class="n">Haraaga</th></tr></thead><tbody>'+
     l.map(c=>`<tr data-c="${esc(c.id)}" tabindex="0"><td><div class="who"><span class="ava">${esc(initials(c.d.name))}</span><span><b>${esc(c.d.name)}</b><small>${c.d.phone?esc(c.d.phone):'Telefoon lama gelin'}</small><small class="mob">${lastPayCell(c)}</small></span></div></td><td class="c-lp">${lastPayCell(c)}</td><td class="n num c-d">${esc(money(c.s.owed))}</td><td class="n num c-p clear">${c.s.paid?esc(money(c.s.paid)):dash}</td><td class="n num owe" style="font-weight:800;font-size:17px">${esc(money(c.s.bal))}</td></tr>`).join('')+
-    `</tbody><tfoot><tr><td>Wadarta · ${l.length} macmiil</td><td class="c-lp"></td><td class="n num c-d">${esc(money(sum(l,'owed')))}</td><td class="n num c-p clear">${esc(money(sum(l,'paid')))}</td><td class="n num owe">${esc(money(sum(l,'bal')))}</td></tr></tfoot>`
-    :`<tbody><tr><td class="empty" style="cursor:default">${all.length?(view.q?'Cidna lama helin.':'Qofna halkan kuma jiro.'):'Weli macmiil ma jiro. Riix “Macmiil cusub” si aad u bilowdo.'}</td></tr></tbody>`;
+    `</tbody><tfoot><tr><td>Wadarta · ${l.length} ${L.one}</td><td class="c-lp"></td><td class="n num c-d">${esc(money(sum(l,'owed')))}</td><td class="n num c-p clear">${esc(money(sum(l,'paid')))}</td><td class="n num owe">${esc(money(sum(l,'bal')))}</td></tr></tfoot>`
+    :`<tbody><tr><td class="empty" style="cursor:default">${all.length?(view.q?'Cidna lama helin.':'Qofna halkan kuma jiro.'):L.empty}</td></tr></tbody>`;
 }
 function listed(all){
   const q=view.q.toLowerCase();
@@ -398,8 +415,9 @@ function renderCust(){
   const s=stats(d);
   $('cName').textContent=d.name;
   $('cMeta').textContent=[d.phone,d.note].filter(Boolean).join(' · ')||'Telefoon lama gelin';
-  const owe=s.bal>0;
-  $('cBalLbl').textContent=owe?'Haraaga lagu leeyahay':s.bal<0?'Horay ayuu u bixiyay — wuu idinku leeyahay':'Deyn ma laha';
+  const owe=s.bal>0,B=lb().bal;
+  $('cBalLbl').textContent=owe?B[0]:s.bal<0?B[1]:B[2];
+  $('msgBtn').hidden=view.side==='out';$('eAmtL').textContent=lb().payAmt;
   $('cBalLbl').className='l'+(owe?'':' clear');
   $('cBal').textContent=money(Math.abs(s.bal));$('cBal').className='v num'+(owe?'':' clear');
   const pill=$('cPill');
@@ -421,7 +439,7 @@ function setMode(m){
 }
 function show(){
   const c=!!view.cid;
-  $('vList').hidden=c;$('vCust').hidden=!c;$('lHead').hidden=c;$('cHead').hidden=!c;$('top').classList.toggle('cust',c);
+  $('vList').hidden=c;$('vCust').hidden=!c;$('lHead').hidden=c;$('sideW').hidden=c;$('cHead').hidden=!c;$('top').classList.toggle('cust',c);
   if(c){$('eAmt').value='';$('eNote').value='';$('eDate').value=today();resetItems();setMode('debt');}
   render();window.scrollTo(0,0);
 }
@@ -429,6 +447,7 @@ function show(){
 /* ---- events ---- */
 $('q').oninput=e=>{view.q=e.target.value;render();};
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;view.f=b.dataset.f;document.querySelectorAll('#chips button').forEach(x=>x.classList.toggle('on',x===b));render();};
+$('side').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.dataset.s===view.side)return;view.side=b.dataset.s;try{sessionStorage.setItem('deymo-side',view.side);}catch(e){}render();};
 $('list').onclick=e=>{const b=e.target.closest('[data-c]');if(b){view.cid=b.dataset.c;show();}};
 $('list').onkeydown=e=>{const b=e.target.closest('[data-c]');if(b&&e.key==='Enter'){view.cid=b.dataset.c;show();}};
 $('back').onclick=()=>{view.cid=null;show();};
@@ -437,7 +456,7 @@ $('mode').onclick=e=>{const b=e.target.closest('[data-m]');if(b)setMode(b.datase
 let editing=null;
 function openForm(id){
   editing=id;const d=id?current()[id]:null;
-  $('fTitle').textContent=id?'Wax ka beddel macmiilka':'Macmiil cusub';
+  $('fTitle').textContent=lb().form[id?1:0];
   $('fName').value=d?d.name:($('q').value||'');$('fPhone').value=d?d.phone||'':'';$('fNote').value=d?d.note||'':'';
   $('rmC').hidden=!id;
   $('mCust').classList.add('on');setTimeout(()=>$('fName').focus(),50);
@@ -452,13 +471,13 @@ $('fSave').onclick=async()=>{
   $('mCust').classList.remove('on');
   if(dup&&!await ask('“'+dup.d.name+'” horay ayuu u jiray (magac ama telefoon isku mid ah). Ma rabtaa macmiil cusub oo kale?','Haa, cusub','Fur kii hore')){view.cid=dup.id;$('q').value='';view.q='';return show();}
   const id=editing||uid(),wasEdit=!!editing;
-  commit(id,{t:'cust',name,phone,note});
+  commit(id,{t:'cust',name,phone,note,...(!wasEdit&&view.side==='out'?{kind:'sup'}:{})});
   $('q').value='';view.q='';
   if(wasEdit){render();}else{view.cid=id;show();}
   toast('Waa la kaydiyay');
 };
 /* ---- items the customer took ---- */
-function itemPrices(){const m={};Object.values(current()).forEach(d=>(d.entries||[]).forEach(e=>(e.items||[]).forEach(i=>{if(!m[i.n.toLowerCase()]||e.at>m[i.n.toLowerCase()].at)m[i.n.toLowerCase()]={n:i.n,p:i.p,at:e.at||0};})));return m;}
+function itemPrices(){const m={};Object.values(current()).filter(d=>sideOf(d)===view.side).forEach(d=>(d.entries||[]).forEach(e=>(e.items||[]).forEach(i=>{if(!m[i.n.toLowerCase()]||e.at>m[i.n.toLowerCase()].at)m[i.n.toLowerCase()]={n:i.n,p:i.p,at:e.at||0};})));return m;}
 function addItemRow(){
   const r=document.createElement('div');r.className='irow';
   r.innerHTML='<input class="in" list="itemNames" placeholder="Magaca alaabta" autocomplete="off" aria-label="Alaabta"><input class="iq num" type="number" inputmode="numeric" min="1" step="1" value="1" aria-label="Tirada"><input class="ip num" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" aria-label="Qiimaha halkii">';
@@ -494,8 +513,8 @@ const itemsText=e=>(e.items&&e.items.length?e.items.map(i=>i.n+' ×'+i.q).join('
 
 function addEntry(k){
   let amt,items=null;
-  if(k==='debt'){const it=readItems();if(it.bad)return toast(it.bad);if(!it.items.length)return toast('Qor alaabta uu qaatay');items=it.items;amt=it.total;}
-  else{amt=r2($('eAmt').value);if(amt<=0)return toast('Qor lacagta la bixiyay');}
+  if(k==='debt'){const it=readItems();if(it.bad)return toast(it.bad);if(!it.items.length)return toast('Qor alaabta la qaatay');items=it.items;amt=it.total;}
+  else{amt=r2($('eAmt').value);if(amt<=0)return toast(lb().payToast);}
   const d=current()[view.cid];
   const over=k==='pay'&&amt>stats(d).bal+0.004;
   const e={id:uid(),k,amt,date:$('eDate').value||today(),note:$('eNote').value.trim(),at:Date.now()};
@@ -516,7 +535,7 @@ const histAct=e=>{const u=e.target.closest('[data-u]');if(u)return undelEntry(u.
 $('hist').onclick=histAct;
 $('hist').onkeydown=e=>{if(e.key==='Enter')histAct(e);};
 $('rmC').onclick=async()=>{$('mCust').classList.remove('on');const d=current()[view.cid],s=stats(d);
-  if(!await ask(s.bal>0?d.name+' wuxuu wali ku leeyahay '+money(s.bal)+'. Ma hubtaa inaad tirtirto?':'Tirtir '+d.name+'?','Tirtir'))return;
+  if(!await ask(s.bal>0?lb().rm(d.name,money(s.bal)):'Tirtir '+d.name+'?','Tirtir'))return;
   commit(view.cid,{t:'rm'});view.cid=null;show();};
 /* ---- detailed statement message for the customer ---- */
 function detailMsg(d,all){
@@ -571,14 +590,14 @@ async function download(name,text){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 $('bJson').onclick=()=>download('deymaha-backup-'+today()+'.json',JSON.stringify({customers:current(),set},null,1));
-$('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Macmiil','Telefoon','Taariikh','Nooc','Lacag','Alaabta / Sharaxaad','Tirtiran']];
-  customers().forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
+$('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Qeybta','Magaca','Telefoon','Taariikh','Nooc','Lacag','Alaabta / Sharaxaad','Tirtiran']];
+  customers('any').forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([sideOf(c.d)==='out'?'Nala leeyahay':'Lagu leeyahay',c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
   download('deymaha-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'));};
 $('bImp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(!d.customers)throw 0;}catch(e){return toast('Faylkan ma aha backup sax ah');}
     if(!await ask('Backup-ka waxaa lagu dari doonaa xogta hadda jirta (waxba lama tirtirayo). Sii wad?','Soo celi'))return;
     for(const [id,c] of Object.entries(d.customers)){if(!c||typeof c.name!=='string'||!/^[\w.\-~:@+]{1,100}$/.test(id))continue;
-      commit(id,{t:'cust',name:c.name,phone:String(c.phone||''),note:String(c.note||'')});
+      commit(id,{t:'cust',name:c.name,phone:String(c.phone||''),note:String(c.note||''),...(c.kind==='sup'?{kind:'sup'}:{})});
       for(const e of c.entries||[]){if(!e||!e.id||!(+e.amt>0))continue;commit(id,{t:'add',e:{id:String(e.id),k:e.k==='pay'?'pay':'debt',amt:r2(e.amt),date:String(e.date||today()).slice(0,10),note:String(e.note||''),at:+e.at||0,...(Array.isArray(e.items)&&e.items.length?{items:e.items.filter(i=>i&&i.n).map(i=>({n:String(i.n),q:+i.q||1,p:r2(i.p)}))}:{})}});if(e.del)commit(id,{t:'del',id:String(e.id)});}
       if(c.removed)commit(id,{t:'rm'});}
     if(d.set){set=Object.assign(set,{shop:String(d.set.shop||''),cur:String(d.set.cur||'$'),phone:String(d.set.phone||''),addr:String(d.set.addr||'')});$('sPhone').value=set.phone;$('sAddr').value=set.addr;$('sShop').value=set.shop;$('sCur').value=set.cur;persist();}
@@ -697,19 +716,20 @@ async function drawReport(){
   const rr=(X,Y,w,h,r,fill,stroke)=>{x.beginPath();x.roundRect(X,Y,w,h,r);if(fill){x.fillStyle=fill;x.fill();}if(stroke){x.strokeStyle=stroke;x.lineWidth=2;x.stroke();}};
   x.fillStyle='#fff';x.fillRect(0,0,W,H);
   x.fillStyle=T;x.fillRect(0,0,W,190);
-  txt('WARBIXINTA DEYNTA',P,72,'600 22px '+F,'rgba(255,255,255,.8)');
+  const O=view.side==='out';
+  txt(O?'DEYMAHA NALA LEEYAHAY':'WARBIXINTA DEYNTA',P,72,'600 22px '+F,'rgba(255,255,255,.8)');
   txt(fit(shopName(),W-2*P-330,'800 50px '+F),P,132,'800 50px '+F,'#fff');
   txt('Taariikh: '+fmtDate(today()),W-P,108,'400 22px '+F,'rgba(255,255,255,.85)','right');
-  txt('Macaamiil: '+l.length,W-P,142,'400 22px '+F,'rgba(255,255,255,.85)','right');
+  txt((O?'Tirada: ':'Macaamiil: ')+l.length,W-P,142,'400 22px '+F,'rgba(255,255,255,.85)','right');
   const cw=(W-2*P-40)/3,cy=230;
-  [['WADARTA DEYNTA',sum('owed'),'#fff',T,'#d5dde0'],['LA BIXIYAY',sum('paid'),'#eef7f0',G,'#cfe6d6'],['HARAAGA LAGU LEEYAHAY',sum('bal'),R,'#fff',null]].forEach(([lb,v,bg,fg,st],i)=>{
+  [['WADARTA DEYNTA',sum('owed'),'#fff',T,'#d5dde0'],[O?'AAN BIXINNAY':'LA BIXIYAY',sum('paid'),'#eef7f0',G,'#cfe6d6'],[O?'HARAAGA NALA LEEYAHAY':'HARAAGA LAGU LEEYAHAY',sum('bal'),R,'#fff',null]].forEach(([lb,v,bg,fg,st],i)=>{
     const X=P+i*(cw+20);rr(X,cy,cw,130,14,bg,st);txt(lb,X+26,cy+46,'600 20px '+F,fg);txt(money(v),X+26,cy+104,'800 46px '+F,fg);});
   let y=420;
   const C={i:P+30,nm:P+80,ph:P+470,d:W-P-370,p:W-P-190,b:W-P-16};
   x.fillStyle=T;x.fillRect(P,y,W-2*P,56);
   const hf='600 21px '+F;
-  txt('#',C.i,y+36,hf,'#fff','center');txt('Magaca macmiilka',C.nm,y+36,hf,'#fff');txt('Telefoon',C.ph,y+36,hf,'#fff');
-  txt('Deyn',C.d,y+36,hf,'#fff','right');txt('La bixiyay',C.p,y+36,hf,'#fff','right');txt('Haraa',C.b,y+36,hf,'#fff','right');
+  txt('#',C.i,y+36,hf,'#fff','center');txt(O?'Magaca':'Magaca macmiilka',C.nm,y+36,hf,'#fff');txt('Telefoon',C.ph,y+36,hf,'#fff');
+  txt('Deyn',C.d,y+36,hf,'#fff','right');txt(O?'Aan bixinnay':'La bixiyay',C.p,y+36,hf,'#fff','right');txt('Haraa',C.b,y+36,hf,'#fff','right');
   y+=56;const rf='400 22px '+F;
   l.forEach((c,i)=>{
     if(i%2)x.fillStyle='#f4f7f8',x.fillRect(P,y,W-2*P,52);
@@ -723,10 +743,10 @@ async function drawReport(){
   txt('WADARTA',C.nm,y+42,'800 22px '+F,'#18202e');txt(money(sum('owed')),C.d,y+42,'800 22px '+F,'#18202e','right');
   txt(money(sum('paid')),C.p,y+42,'800 22px '+F,G,'right');txt(money(sum('bal')),C.b,y+42,'800 22px '+F,R,'right');
   y+=110;x.fillStyle='#e3e8ea';x.fillRect(P,y,W-2*P,1);
-  txt('Fadlan deynta ku bixi waqtigeeda. Mahadsanid!',P,y+40,'400 20px '+F,'#6b7680');
+  txt(O?'Warbixin gudaha ah — deymaha dukaanku leeyahay.':'Fadlan deynta ku bixi waqtigeeda. Mahadsanid!',P,y+40,'400 20px '+F,'#6b7680');
   txt(shopName(),W-P,y+40,'600 20px '+F,T,'right');
   const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
-  download('warbixinta-deynta-'+today()+'.png',blob);
+  download((O?'deymaha-nala-leeyahay-':'warbixinta-deynta-')+today()+'.png',blob);
 }
 $('repBtn').onclick=drawReport;
 $('invPick').onchange=drawInvoice;
