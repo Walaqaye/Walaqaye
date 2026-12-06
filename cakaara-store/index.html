@@ -43,7 +43,10 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .top.cust{padding:20px 0 96px}
 .side{display:inline-flex;background:rgba(255,255,255,.12);border-radius:14px;padding:4px;gap:2px;margin-top:20px}
 .side button{background:none;color:rgba(255,255,255,.85);min-height:44px;padding:6px 20px;border-radius:10px;font-weight:600}
-.side button.on{background:#fff;color:#134e5e}
+.side button.on{background:#fff;color:light-dark(var(--teal),#134e5e)}
+/* the 'debt on us' book wears plum so it never looks like the customer book */
+body.out{--teal:light-dark(#4b2a66,#3a2150);--tealT:light-dark(#4b2a66,#d2b3ec);--ava:light-dark(#efe6f6,#3a2a4a)}
+body.out .side button.on{color:#4b2a66}
 /* summary cards */
 .kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
 .k{background:var(--paper);border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(16,40,48,.07);border:2px solid transparent}
@@ -125,7 +128,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
 @media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:700px){
-  .side{display:flex}.side button{flex:1 1 0;padding:6px 8px}
+  .side{display:flex}.side button{flex:1 1 0;padding:6px 4px;font-size:15px;white-space:nowrap}
   .top{padding:24px 0 96px}.hd{align-items:flex-start}
   .kp{margin-top:-80px}.k{padding:14px 16px}.k .l{font-size:13px}.k .s{font-size:12.5px}
   .c-lp,.c-d,.c-p{display:none}.mob{display:block;margin-top:4px}
@@ -141,10 +144,10 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 <body>
 <header class="top" id="top">
   <div class="wrap hd" id="lHead">
-    <div><div class="eyebrow">BUUGGA DEYMAHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
+    <div><div class="eyebrow" id="eyebrow">DEYNTA MACAAMIISHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
     <div class="hmeta"><span id="hInfo"></span><span class="pill" id="sync">…</span></div>
   </div>
-  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Lagu leeyahay</button><button data-s="out" role="tab">Deynta nagu qoran</button></div></div>
+  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Deynta macaamiisha</button><button data-s="out" role="tab">Deynta nagu qoran</button></div></div>
   <div class="wrap cwrap" id="cHead" hidden>
     <div class="cbar">
       <button class="sq" id="back" aria-label="Ku noqo liiska"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -386,7 +389,7 @@ function render(){
   const sum=(l,k)=>r2(l.reduce((a,c)=>a+c.s[k],0));
   const owing=all.filter(c=>c.s.bal>0),late=all.filter(c=>c.s.late);
   const tOwed=sum(all,'owed'),tPaid=sum(all,'paid');
-  const L=lb();$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
+  const L=lb();document.body.classList.toggle('out',view.side==='out');$('eyebrow').textContent=view.side==='out'?'DEYNTA NAGU QORAN':'DEYNTA MACAAMIISHA';$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
   document.querySelectorAll('#side button').forEach(b=>b.classList.toggle('on',b.dataset.s===view.side));
   $('total').textContent=money(sum(owing,'bal'));$('kDueS').textContent=L.dueS(owing.length);
   $('tOwed').textContent=money(tOwed);
@@ -591,7 +594,7 @@ async function download(name,text){
 }
 $('bJson').onclick=()=>download('deymaha-backup-'+today()+'.json',JSON.stringify({customers:current(),set},null,1));
 $('bCsv').onclick=()=>{const q=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const rows=[['Qeybta','Magaca','Telefoon','Taariikh','Nooc','Lacag','Alaabta / Sharaxaad','Tirtiran']];
-  customers('any').forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([sideOf(c.d)==='out'?'Deynta nagu qoran':'Lagu leeyahay',c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
+  customers('any').forEach(c=>(c.d.entries||[]).forEach(e=>rows.push([sideOf(c.d)==='out'?'Deynta nagu qoran':'Deynta macaamiisha',c.d.name,c.d.phone,e.date,e.k==='debt'?'Deyn':'Bixin',e.amt,itemsText(e),e.del?'haa':''])));
   download('deymaha-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'));};
 $('bImp').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const r=new FileReader();
   r.onload=async()=>{let d;try{d=JSON.parse(r.result);if(!d.customers)throw 0;}catch(e){return toast('Faylkan ma aha backup sax ah');}
@@ -707,7 +710,7 @@ $('invText').onclick=()=>{$('mInv').classList.remove('on');$('msgAll').checked=f
 async function drawReport(){
   const l=listed(customers());if(!l.length)return toast('Liisku waa madhan yahay');
   try{await document.fonts.ready;}catch(e){}
-  const F='Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif',W=1240,P=64,T='#134e5e',R='#b8261b',G='#17794f';
+  const F='Figtree,system-ui,-apple-system,Segoe UI,Roboto,sans-serif',W=1240,P=64,T=view.side==='out'?'#4b2a66':'#134e5e',R='#b8261b',G='#17794f';
   const sum=k=>r2(l.reduce((a,c)=>a+c.s[k],0));
   const H=480+66+l.length*52+70+140;
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
