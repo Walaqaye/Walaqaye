@@ -41,14 +41,22 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sq{width:48px;height:48px;padding:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff}
 .cmeta{opacity:.85;font-size:16px;margin-top:2px}
 .top.cust{padding:20px 0 96px}
-.side{display:inline-flex;background:rgba(255,255,255,.12);border-radius:14px;padding:4px;gap:2px;margin-top:20px}
-.side button{background:none;color:rgba(255,255,255,.85);min-height:44px;padding:6px 20px;border-radius:10px;font-weight:600}
-.side button.on{background:#fff;color:light-dark(var(--teal),#134e5e)}
+.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px;max-width:680px}
+.side .sc{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;text-align:left;padding:14px 18px 14px;border-radius:16px;min-height:0;
+  background:rgba(255,255,255,.1);color:#fff;border:1.5px solid rgba(255,255,255,.22);font-weight:500}
+.side .sc:hover{background:rgba(255,255,255,.17)}
+.sc .st{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding-right:26px}
+.sc .st::before{content:'';width:11px;height:11px;border-radius:50%;background:var(--dot);flex:none}
+.sc .sv{font-size:clamp(22px,4vw,30px);font-weight:800;line-height:1.2;margin-top:4px}
+.sc .ss{font-size:13.5px;opacity:.8}
+.sc.in{--c:light-dark(#134e5e,#7cc4d4);--dot:#5fc3d6}.sc.out{--c:light-dark(#4b2a66,#d2b3ec);--dot:#c99be9}
+.side .sc.on{background:var(--paper);color:var(--ink);border-color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.sc.on .st{color:var(--c)}.sc.on .sv{color:var(--red)}.sc.on .ss{color:var(--mut);opacity:1}.sc.on .st::before{background:var(--c)}
+.sc.on::after{content:'✓';position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;background:var(--c);color:var(--paper);display:grid;place-items:center;font-size:14px;font-weight:800}
 /* the 'debt on us' book wears plum so it never looks like the customer book */
 body.out{--teal:light-dark(#4b2a66,#3a2150);--tealT:light-dark(#4b2a66,#d2b3ec);--ava:light-dark(#efe6f6,#3a2a4a)}
-body.out .side button.on{color:#4b2a66}
 /* summary cards */
-.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
+.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
 .k{background:var(--paper);border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(16,40,48,.07);border:2px solid transparent}
 .k .l{font-size:15px;color:var(--mut);font-weight:500}
 .k .v{font-size:clamp(26px,3.2vw,40px);font-weight:800;line-height:1.15;margin:6px 0 4px}
@@ -126,9 +134,9 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111;color:#fff;padding:11px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
+@media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kp .late{grid-column:1/-1}}
 @media(max-width:700px){
-  .side{display:flex}.side button{flex:1 1 0;padding:6px 4px;font-size:15px;white-space:nowrap}
+  .side{gap:10px}.side .sc{padding:12px 12px}.sc .st{font-size:13.5px;gap:6px;padding-right:22px}.sc.on::after{top:10px;right:9px;width:20px;height:20px;font-size:12px}
   .top{padding:24px 0 96px}.hd{align-items:flex-start}
   .kp{margin-top:-80px}.k{padding:14px 16px}.k .l{font-size:13px}.k .s{font-size:12.5px}
   .c-lp,.c-d,.c-p{display:none}.mob{display:block;margin-top:4px}
@@ -147,7 +155,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
     <div><div class="eyebrow" id="eyebrow">DEYNTA MACAAMIISHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
     <div class="hmeta"><span id="hInfo"></span><span class="pill" id="sync">…</span></div>
   </div>
-  <div class="wrap" id="sideW"><div class="side" id="side" role="tablist"><button data-s="in" class="on" role="tab">Deynta macaamiisha</button><button data-s="out" role="tab">Deynta nagu qoran</button></div></div>
+  <div class="wrap" id="sideW"><div class="side" id="side"><button data-s="in" class="sc in on" aria-pressed="true"><span class="st">Deynta macaamiisha</span><span class="sv num" id="sIn">$0.00</span><span class="ss" id="sInN">Lagu leeyahay</span></button><button data-s="out" class="sc out" aria-pressed="false"><span class="st">Deynta nagu qoran</span><span class="sv num" id="sOut">$0.00</span><span class="ss" id="sOutN">Aan ku leenahay</span></button></div></div>
   <div class="wrap cwrap" id="cHead" hidden>
     <div class="cbar">
       <button class="sq" id="back" aria-label="Ku noqo liiska"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -160,7 +168,7 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 
 <section id="vList" class="wrap">
   <div class="kp">
-    <div class="k due"><div class="l" id="kDueL">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
+    <div class="k due" hidden><div class="l" id="kDueL">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
     <div class="k"><div class="l">Wadarta deynta</div><div class="v num" id="tOwed">$0.00</div><div class="s" id="kOwedS">Wixii la qaatay oo dhan</div></div>
     <div class="k paid"><div class="l" id="kPaidL">La bixiyay</div><div class="v num" id="tPaid">$0.00</div><div class="s" id="kPaidS"></div></div>
     <div class="k late"><div class="l">Dib u dhacay (30+ maalin)</div><div class="v" id="kLateN">0 macmiil</div><div class="s" id="kLateS"></div></div>
@@ -390,7 +398,8 @@ function render(){
   const owing=all.filter(c=>c.s.bal>0),late=all.filter(c=>c.s.late);
   const tOwed=sum(all,'owed'),tPaid=sum(all,'paid');
   const L=lb();document.body.classList.toggle('out',view.side==='out');$('eyebrow').textContent=view.side==='out'?'DEYNTA NAGU QORAN':'DEYNTA MACAAMIISHA';$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
-  document.querySelectorAll('#side button').forEach(b=>b.classList.toggle('on',b.dataset.s===view.side));
+  document.querySelectorAll('#side button').forEach(b=>{const on=b.dataset.s===view.side;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
+  for(const [sd,v,n,w] of [['in','sIn','sInN','macmiil'],['out','sOut','sOutN','cid']]){const o=customers(sd).filter(c=>c.s.bal>0);$(v).textContent=money(o.reduce((a,c)=>a+c.s.bal,0));$(n).textContent=o.length+' '+w+(sd==='in'?' · lagu leeyahay':' · aan ku leenahay');}
   $('total').textContent=money(sum(owing,'bal'));$('kDueS').textContent=L.dueS(owing.length);
   $('tOwed').textContent=money(tOwed);
   $('tPaid').textContent=money(tPaid);$('kPaidS').textContent=L.paidS(tOwed?Math.round(tPaid/tOwed*100):0);
