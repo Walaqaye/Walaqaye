@@ -73,9 +73,42 @@ dialog .card{margin:0;border:0}
 /* ---------- Kaydinta (localStorage) ---------- */
 const KEY = "dukaan-v1";
 const blank = () => ({settings:{shop:"Dukaankayga",cur:"$"},products:[],suppliers:[],receipts:[],sales:[],payments:[],adjust:[]});
+const KINDS = ["products","suppliers","receipts","sales","payments","adjust"];
 let db;
 try { db = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { db = blank(); }
-const save = () => localStorage.setItem(KEY, JSON.stringify(db));
+/* store = Claude db (server, shared across devices) when available; otherwise localStorage fallback */
+let store = null, loading = true, downloads = null;
+const saveLocal = () => { if (store) return; try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} };
+const plain = o => JSON.parse(JSON.stringify(o));
+function failMsg(e){ return e && e.code==="quota_exceeded" ? "Kaydku waa buuxsamay – tirtir diiwaanno hore" : e && e.code==="invalid_argument" ? "Ma haysid ogolaansho aad wax ku beddesho" : "Lama kaydin – isku day mar kale"; }
+async function put(kind, obj){
+  saveLocal(); if (!store) return true;
+  try { await store.collection(kind).doc(obj.id).set(plain(obj)); return true; }
+  catch(e){ toast("⚠ " + failMsg(e)); return false; }
+}
+async function del(kind, id){
+  saveLocal(); if (!store) return true;
+  try { await store.collection(kind).doc(id).delete(); return true; }
+  catch(e){ toast("⚠ " + failMsg(e)); return false; }
+}
+async function putSettings(){
+  saveLocal(); if (!store) return;
+  try { await store.doc("meta/settings").set(plain(db.settings)); } catch(e){ toast("⚠ " + failMsg(e)); }
+}
+/* In-page dialogs (the artifact frame blocks alert/confirm/prompt) */
+function ask(msg, {ok="Haa", cancel="Maya", input=false, title="Xaqiiji"}={}){
+  return new Promise(res => {
+    $("#dlgBody").innerHTML = `<h2>${esc(title)}</h2><p style="white-space:pre-line">${esc(msg)}</p>
+      ${input?'<input id="askIn" style="width:100%;margin-bottom:12px">':""}
+      <div class="toolbar"><button class="btn" id="askOk">${esc(ok)}</button>${cancel?`<button class="btn sec" id="askNo">${esc(cancel)}</button>`:""}</div>`;
+    let done = false; const fin = v => { if (done) return; done = true; if (dlg.open) dlg.close(); res(v); };
+    dlg.showModal();
+    $("#askOk").onclick = () => fin(input ? $("#askIn").value : true);
+    if (cancel) $("#askNo").onclick = () => fin(false);
+    dlg.onclose = () => fin(false);
+  });
+}
+const tell = (msg, title="Ogeysiis") => ask(msg, {ok:"Waa hagaag", cancel:"", title});
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
 const today = () => new Date().toISOString().slice(0,10);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -115,7 +148,18 @@ function supplierBalance(sid){
 let view = "dash";
 const views = {};
 function go(v){ view=v; document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===v)); render(); window.scrollTo(0,0); }
-function render(){ $("#shopName").textContent = db.settings.shop; $("#app").innerHTML = views[view](); (views[view].after||(()=>{}))(); }
+function render(){
+  $("#shopName").textContent = db.settings.shop;
+  if (loading){ $("#app").innerHTML = `<div class="card empty">Xogta waa la soo rarayaa…</div>`; return; }
+  $("#app").innerHTML = (store ? "" : `<div class="card" style="background:#fef3c7;border-color:#fde68a">Xogtu waxay ku kaydsan tahay browser-kan oo keliya. Soo deji backup si joogto ah (Dejinta).</div>`) + views[view]();
+  (views[view].after||(()=>{}))();
+}
+/* Called when another device (or our own write) changes data. Don't wipe a form the user is filling. */
+let pending = false;
+function refresh(){
+  if (dlg.open || ["receive","sell","settings"].includes(view)) { pending = true; return; }
+  pending = false; render();
+}
 $("#nav").addEventListener("click", e => { if (e.target.dataset.v) go(e.target.dataset.v); });
 
 views.dash = () => {
@@ -211,18 +255,20 @@ views.receive = () => {
 };
 views.receive.after = () => {
   bindLines("receive");
-  $("#f").onsubmit = e => {
+  $("#f").onsubmit = async e => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
     const good = lines.filter(l=>l.pid && num(l.qty)>0).map(l=>({pid:l.pid,qty:num(l.qty),cost:num(l.cost)}));
     if (!good.length) return toast("Ku dar ugu yaraan hal alaab oo tirada leh");
-    if (lines.some(l=>l.pid && num(l.qty)>0 && l.cost==="")) { if(!confirm("Alaab qaar qiimo ma laha (0). Sii wad?")) return; }
+    if (lines.some(l=>l.pid && num(l.qty)>0 && l.cost==="")) { if(!await ask("Alaab qaar qiimo ma laha (0). Sii wad?")) return; }
     const total = r2(good.reduce((a,l)=>a+l.qty*l.cost,0));
     const paid = fd.paid==="" ? total : num(fd.paid);
     if (paid>total+0.001) return toast("Lacagta la bixiyay kama badnaan karto wadarta");
-    db.receipts.push({id:uid(),ts:Date.now(),date:fd.date,sid:fd.sid,ref:fd.ref,note:fd.note,lines:good,total,paid});
-    good.forEach(l=>{ const p=P(l.pid); p.lastCost=l.cost; });
-    save(); lines=[]; toast("✔ Waa la kaydiyay"); go("dash");
+    const rec = {id:uid(),ts:Date.now(),date:fd.date,sid:fd.sid,ref:fd.ref,note:fd.note,lines:good,total,paid};
+    db.receipts.push(rec);
+    if (!await put("receipts", rec)) { db.receipts.pop(); return; }
+    for (const l of good){ const p=P(l.pid); if (p.lastCost!==l.cost){ p.lastCost=l.cost; await put("products", p); } }
+    lines=[]; toast("✔ Waa la kaydiyay"); go("dash");
   };
 };
 
@@ -238,17 +284,18 @@ views.sell = () => {
 };
 views.sell.after = () => {
   bindLines("sell");
-  $("#f").onsubmit = e => {
+  $("#f").onsubmit = async e => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target));
     const good = lines.filter(l=>l.pid && num(l.qty)>0).map(l=>({pid:l.pid,qty:num(l.qty),price:num(l.price),cost:r2(stockOf(l.pid).avg)}));
     if (!good.length) return toast("Ku dar ugu yaraan hal alaab");
     const need = {}; good.forEach(l=>need[l.pid]=(need[l.pid]||0)+l.qty);
     const short = Object.entries(need).filter(([pid,q])=>stockOf(pid).q < q);
-    if (short.length && !confirm("Kaydku kuma filna:\n"+short.map(([pid,q])=>`${P(pid).name}: hadhay ${qty(stockOf(pid).q)}, la iibinayo ${qty(q)}`).join("\n")+"\n\nSii wad?")) return;
+    if (short.length && !await ask("Kaydku kuma filna:\n"+short.map(([pid,q])=>`${P(pid).name}: hadhay ${qty(stockOf(pid).q)}, la iibinayo ${qty(q)}`).join("\n")+"\n\nSii wad?")) return;
     const total = r2(good.reduce((a,l)=>a+l.qty*l.price,0));
-    db.sales.push({id:uid(),ts:Date.now(),date:fd.date,cust:fd.cust,lines:good,total});
-    save(); lines=[]; toast("✔ Iibka waa la kaydiyay"); go("dash");
+    const sale = {id:uid(),ts:Date.now(),date:fd.date,cust:fd.cust,lines:good,total};
+    db.sales.push(sale);
+    if (!await put("sales", sale)) { db.sales.pop(); return; } lines=[]; toast("✔ Iibka waa la kaydiyay"); go("dash");
   };
 };
 
@@ -260,7 +307,7 @@ views.stock = () => {
   const tot = rows.reduce((a,x)=>a+Math.max(x.q,0)*x.avg,0);
   return `<div class="card"><h2>📊 Kaydka hadda</h2>
   <div class="toolbar"><input id="q" placeholder="Raadi alaab..." value="${esc(stockQ)}">
-   <button class="btn sec sm" onclick="exportCSV()">Soo deji CSV</button><button class="btn sec sm" onclick="print()">Daabac</button></div>
+   <button class="btn sec sm dl" onclick="exportCSV()">Soo deji CSV (Excel)</button></div>
   ${rows.length?`<div class="wrap"><table><tr><th>Alaabta</th><th>Qaybta</th><th class="n">Tirada</th><th class="n">Qiimo celcelis</th><th class="n">Qiimaha iibka</th><th class="n">Qiimaha kaydka</th><th>Xaalad</th><th class="noprint"></th></tr>
   ${rows.map(x=>`<tr><td>${esc(x.p.name)}</td><td class="muted">${esc(x.p.cat||"")}</td><td class="n">${qty(x.q)} ${esc(x.p.unit)}</td><td class="n">${money(x.avg)}</td><td class="n">${x.p.price?money(num(x.p.price)):"—"}</td><td class="n">${money(Math.max(x.q,0)*x.avg)}</td>
    <td>${x.q<=num(x.p.min)?'<span class="tag low">Yar</span>':'<span class="tag ok">Ku filan</span>'}</td>
@@ -288,20 +335,20 @@ function productDialog(id, cb){
   <label>Digniin marka uu ka yaraado<input type="number" step="any" min="0" name="min" value="${esc(p.min)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#pf").onsubmit = e => {
+  $("#pf").onsubmit = async e => {
     e.preventDefault();
     const fd = Object.fromEntries(new FormData(e.target)); fd.name = fd.name.trim();
     if (db.products.some(x=>x.id!==id && x.name.toLowerCase()===fd.name.toLowerCase())) return toast("Alaab magacaas leh horay ayay u jirtaa");
     let obj; if (id){ obj = Object.assign(P(id), fd); } else { obj = {id:uid(),...fd}; db.products.push(obj); }
-    save(); dlg.close(); toast("✔ Waa la kaydiyay");
+    if (!await put("products", obj)) return; dlg.close(); toast("✔ Waa la kaydiyay");
     if (cb) cb(obj); else render();
   };
 }
-function delProduct(id){
+async function delProduct(id){
   const used = db.receipts.some(r=>r.lines.some(l=>l.pid===id)) || db.sales.some(s=>s.lines.some(l=>l.pid===id)) || db.adjust.some(a=>a.pid===id);
-  if (used) return alert("Alaabtan lama tirtiri karo sababtoo ah waxay ku jirtaa diiwaanno hore. Wax ka beddel magaca haddii loo baahdo.");
-  if (!confirm("Ma hubtaa inaad tirtirto?")) return;
-  db.products = db.products.filter(p=>p.id!==id); save(); render();
+  if (used) return tell("Alaabtan lama tirtiri karo sababtoo ah waxay ku jirtaa diiwaanno hore. Wax ka beddel magaca haddii loo baahdo.");
+  if (!await ask("Ma hubtaa inaad tirtirto alaabtan?")) return;
+  db.products = db.products.filter(p=>p.id!==id); await del("products", id); render();
 }
 function adjustDialog(pid){
   const p = P(pid), s = stockOf(pid);
@@ -311,9 +358,9 @@ function adjustDialog(pid){
   <label>Sababta<input name="why" placeholder="tusaale: jabay, dhacay, tirin"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#af").onsubmit = e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); const d=num(fd.real)-s.q;
+  $("#af").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target)); const d=num(fd.real)-s.q;
     if (Math.abs(d)<1e-9){ dlg.close(); return; }
-    db.adjust.push({id:uid(),ts:Date.now(),date:today(),pid,qty:d,why:fd.why}); save(); dlg.close(); toast("✔ Kaydka waa la hagaajiyay"); render(); };
+    const a={id:uid(),ts:Date.now(),date:today(),pid,qty:d,why:fd.why}; db.adjust.push(a); if(!await put("adjust",a)){db.adjust.pop();return;} dlg.close(); toast("✔ Kaydka waa la hagaajiyay"); render(); };
 }
 
 views.suppliers = () => `<div class="card"><h2>🚚 Iibiyeyaasha (Suppliers)</h2>
@@ -331,8 +378,8 @@ function supplierDialog(id){
   <div class="row"><label>Qoraal<input name="note" value="${esc(s.note)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#sf").onsubmit = e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
-    if (id) Object.assign(S(id),fd); else db.suppliers.push({id:uid(),...fd}); save(); dlg.close(); toast("✔ Waa la kaydiyay"); render(); };
+  $("#sf").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
+    let o; if (id) o=Object.assign(S(id),fd); else { o={id:uid(),...fd}; db.suppliers.push(o); } if(!await put("suppliers",o)) return; dlg.close(); toast("✔ Waa la kaydiyay"); render(); };
 }
 function payDialog(sid){
   const b = supplierBalance(sid);
@@ -340,9 +387,9 @@ function payDialog(sid){
   <form id="yf"><div class="row"><label>Lacagta<input type="number" step="any" min="0.01" name="amount" required value="${b}"></label><label>Taariikhda<input type="date" name="date" value="${today()}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
   dlg.showModal();
-  $("#yf").onsubmit = e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
+  $("#yf").onsubmit = async e => { e.preventDefault(); const fd=Object.fromEntries(new FormData(e.target));
     if (num(fd.amount)>b+0.001) return toast("Lacagtu way ka badan tahay deynta");
-    db.payments.push({id:uid(),ts:Date.now(),date:fd.date,sid,amount:num(fd.amount)}); save(); dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); };
+    const y={id:uid(),ts:Date.now(),date:fd.date,sid,amount:num(fd.amount)}; db.payments.push(y); if(!await put("payments",y)){db.payments.pop();return;} dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); };
 }
 
 let histFrom = "", histTo = "", histType = "all";
@@ -362,9 +409,9 @@ views.history = () => {
   :`<div class="empty">Wax diiwaan ah ma jiraan.</div>`}</div>`;
 };
 views.history.after = () => { $("#ht").onchange=e=>{histType=e.target.value;render()}; $("#hf").onchange=e=>{histFrom=e.target.value;render()}; $("#hto").onchange=e=>{histTo=e.target.value;render()}; };
-function delRecord(t,id){
-  if (!confirm("Ma hubtaa? Tirtiriddu waxay beddeli doontaa kaydka iyo deynta.")) return;
-  const k={r:"receipts",s:"sales",p:"payments",a:"adjust"}[t]; db[k]=db[k].filter(x=>x.id!==id); save(); render(); toast("Waa la tirtiray");
+async function delRecord(t,id){
+  if (!await ask("Ma hubtaa? Tirtiriddu waxay beddeli doontaa kaydka iyo deynta.")) return;
+  const k={r:"receipts",s:"sales",p:"payments",a:"adjust"}[t]; db[k]=db[k].filter(x=>x.id!==id); if (await del(k,id)) toast("Waa la tirtiray"); render();
 }
 
 views.settings = () => `<div class="card"><h2>⚙️ Dejinta</h2>
@@ -376,13 +423,33 @@ views.settings = () => `<div class="card"><h2>⚙️ Dejinta</h2>
   <label class="btn sec" style="flex:0;display:inline-block;color:var(--ink)">Soo celi backup<input type="file" accept=".json" id="restore" hidden></label>
   <button class="btn del" onclick="wipe()">Tirtir dhammaan xogta</button></div></div>`;
 views.settings.after = () => {
-  $("#stf").onsubmit = e => { e.preventDefault(); Object.assign(db.settings, Object.fromEntries(new FormData(e.target))); save(); toast("✔ Waa la kaydiyay"); render(); };
+  $("#stf").onsubmit = e => { e.preventDefault(); Object.assign(db.settings, Object.fromEntries(new FormData(e.target))); putSettings(); toast("✔ Waa la kaydiyay"); render(); };
   $("#restore").onchange = async e => { const f=e.target.files[0]; if(!f) return;
     try { const d=JSON.parse(await f.text()); if(!Array.isArray(d.products)) throw 0;
-      if(!confirm("Tani waxay beddeli doontaa xogta hadda jirta. Sii wad?")) return;
-      db=Object.assign(blank(),d); save(); toast("✔ Backup-ka waa la soo celiyay"); go("dash"); } catch { alert("Faylkan ma aha backup sax ah."); } };
+      if(!await ask("Tani waxay beddeli doontaa xogta hadda jirta. Sii wad?")) return;
+      await replaceAll(Object.assign(blank(),d)); toast("✔ Backup-ka waa la soo celiyay"); go("dash"); } catch { tell("Faylkan ma aha backup sax ah."); } };
 };
-function download(name, text, type){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000); }
+async function download(name, text, type){
+  if (downloads){
+    try { await downloads.save({filename:name, data:text}); toast("✔ Waa la soo dejiyay"); }
+    catch(e){ if (e && e.code!=="declined") tell(e.code==="host_unavailable" ? "App-kan ma kaydin karo faylal. Ka fur browser ama kombiyuutar." : "Faylka lama soo dejin karo halkan."); }
+    return;
+  }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([text],{type})); a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+/* Replace every record (restore / wipe), one write at a time */
+async function replaceAll(next){
+  const old = db; db = next;
+  if (store){
+    toast("Waa la kaydinayaa…");
+    for (const k of KINDS){
+      const keep = new Set(next[k].map(x=>x.id));
+      for (const x of old[k]) if (!keep.has(x.id)) await del(k, x.id);
+      for (const x of next[k]) await put(k, x);
+    }
+    await putSettings();
+  } else saveLocal();
+}
 function backup(){ download(`dukaan-backup-${today()}.json`, JSON.stringify(db,null,1), "application/json"); }
 function exportCSV(){
   const q = v => `"${String(v).replace(/"/g,'""')}"`;
@@ -390,9 +457,30 @@ function exportCSV(){
   db.products.forEach(p=>{const s=stockOf(p.id); rows.push([p.name,p.cat||"",p.unit,r2(s.q),r2(s.avg),p.price||"",r2(Math.max(s.q,0)*s.avg)]);});
   download(`kaydka-${today()}.csv`, "﻿"+rows.map(r=>r.map(q).join(",")).join("\n"), "text/csv");
 }
-function wipe(){ if(prompt('Qor "TIRTIR" si aad u xaqiijiso')!=="TIRTIR") return; db=blank(); save(); go("dash"); }
+async function wipe(){ const v = await ask('Tani waxay tirtiraysaa DHAMMAAN xogta. Qor "TIRTIR" si aad u xaqiijiso.', {input:true, ok:"Tirtir", cancel:"Jooji"}); if (v!=="TIRTIR") return; await replaceAll(blank()); toast("Waa la tirtiray"); go("dash"); }
 const dlg = $("#dlg");
+dlg.addEventListener("close", () => { if (pending) setTimeout(refresh); });
 render();
+/* Connect to the artifact's server-side store when running inside Claude */
+(async () => {
+  if (!(window.claude && typeof window.claude.use === "function")) { loading = false; render(); return; }
+  const timer = setTimeout(() => { if (loading) $("#app").innerHTML = `<div class="card empty">Server-ka weli lama gaarin. Hubi internet-ka…</div>`; }, 10000);
+  let s = null;
+  try { [s, downloads] = await Promise.all([window.claude.use("db"), window.claude.use("downloads")]); } catch {}
+  if (!s) { clearTimeout(timer); loading = false; render(); return; }
+  store = s; db = blank();
+  const got = new Set();
+  const arrived = key => {
+    got.add(key);
+    if (loading) { if (got.size === KINDS.length + 1) { clearTimeout(timer); loading = false; render(); } }
+    else refresh();
+  };
+  const onErr = key => e => { arrived(key); toast("⚠ Xogta qaar lama soo rarin (" + (e && e.code || "khalad") + ")"); };
+  KINDS.forEach(k => store.collection(k).onSnapshot(
+    snap => { db[k] = snap.docs.map(d => structuredClone(d.data())); arrived(k); }, onErr(k)));
+  store.doc("meta/settings").onSnapshot(
+    snap => { db.settings = Object.assign(blank().settings, snap.exists ? structuredClone(snap.data()) : {}); arrived("settings"); }, onErr("settings"));
+})();
 </script>
 </body>
 </html>
