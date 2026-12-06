@@ -44,6 +44,12 @@ input:focus,select:focus{outline:2px solid #99d5cd;border-color:var(--acc)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d2330;color:#fff;padding:10px 16px;border-radius:8px;opacity:0;transition:.25s;pointer-events:none}
 .toast.show{opacity:1}
 .empty{color:var(--mute);padding:14px 0;text-align:center}
+[hidden]{display:none!important}
+.pay{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px}
+.pay label{flex:1;min-width:150px;flex-direction:row;align-items:center;gap:8px;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:14px;color:var(--ink);cursor:pointer}
+.pay label:has(input:checked){border-color:var(--acc);background:#e6f4f2;font-weight:600}
+.pay input{width:18px;height:18px;margin:0}
+.tag.over{background:#fee2e2;color:var(--red)}
 dialog{border:0;border-radius:12px;padding:0;max-width:640px;width:94%}
 dialog .card{margin:0;border:0}
 @media print{nav,header,.toolbar,.noprint{display:none!important}main{padding:0}.card{border:0}}
@@ -129,7 +135,7 @@ function ask(msg, {ok="Haa", cancel="Maya", input=false, title="Xaqiiji"}={}){
       ${input?'<input id="askIn" style="width:100%;margin-bottom:12px">':""}
       <div class="toolbar"><button class="btn" id="askOk">${esc(ok)}</button>${cancel?`<button class="btn sec" id="askNo">${esc(cancel)}</button>`:""}</div>`;
     let done = false; const fin = v => { if (done) return; done = true; if (dlg.open) dlg.close(); res(v); };
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
     $("#askOk").onclick = () => fin(input ? $("#askIn").value : true);
     if (cancel) $("#askNo").onclick = () => fin(false);
     dlg.onclose = () => fin(false);
@@ -167,9 +173,21 @@ function stockOf(pid){
   }
   return _stock.get(pid) || {q:0, avg:0};
 }
+/* Open debts of one supplier: payments pay the oldest receipts first */
+function debtsOf(sid){
+  const recs = db.receipts.filter(r=>(r.sid||"")===sid).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.ts-b.ts);
+  let pool = db.payments.filter(p=>p.sid===sid).reduce((a,p)=>a+num(p.amount),0);
+  const open = [];
+  for (const r of recs){
+    const owe = r2(r.total - num(r.paid)); if (owe <= 0) continue;
+    const use = Math.min(pool, owe); pool -= use;
+    const left = r2(owe - use); if (left > 0.004) open.push({r, left});
+  }
+  return open;
+}
 function supplierBalance(sid){
   let owed=0;
-  db.receipts.filter(r=>r.sid===sid).forEach(r=>{ owed += r.total - num(r.paid); });
+  db.receipts.filter(r=>(r.sid||"")===sid).forEach(r=>{ owed += r.total - num(r.paid); });
   db.payments.filter(p=>p.sid===sid).forEach(p=>{ owed -= num(p.amount); });
   return r2(owed);
 }
@@ -197,7 +215,10 @@ views.dash = () => {
   const st = db.products.map(p => ({p, ...stockOf(p.id)}));
   const value = st.reduce((a,x)=>a+Math.max(x.q,0)*x.avg,0);
   const low = st.filter(x => x.q <= num(x.p.min));
-  const debt = db.suppliers.reduce((a,s)=>a+supplierBalance(s.id),0);
+  const debtRows = [...db.suppliers.map(s=>({s, b:supplierBalance(s.id), open:debtsOf(s.id)})), {s:null, b:supplierBalance(""), open:debtsOf("")}]
+    .filter(x=>x.b>0.004).map(x=>({...x, due:x.open.map(o=>o.r.due).filter(Boolean).sort()[0]||""}))
+    .sort((a,b)=>(a.due||"9")<(b.due||"9")?-1:(a.due||"9")>(b.due||"9")?1:b.b-a.b);
+  const debt = debtRows.reduce((a,x)=>a+x.b,0);
   const m = today().slice(0,7);
   const recvMonth = db.receipts.filter(r=>r.date.startsWith(m)).reduce((a,r)=>a+r.total,0);
   const salesMonth = db.sales.filter(s=>s.date.startsWith(m)).reduce((a,s)=>a+s.total,0);
@@ -210,6 +231,13 @@ views.dash = () => {
     <div class="stat"><div class="k">Iibka bishan</div><div class="v">${money(salesMonth)}</div></div>
     <div class="stat"><div class="k">Faa'iidada bishan (qiyaas)</div><div class="v" style="color:${profitMonth<0?'var(--red)':'var(--green)'}">${money(profitMonth)}</div></div>
     <div class="stat"><div class="k">Deynta iibiyeyaasha</div><div class="v" style="color:${debt>0?'var(--amber)':'inherit'}">${money(debt)}</div></div>
+  </div>
+  <div class="card"><h2>💳 Deymaha lagugu leeyahay (${money(debt)})</h2>
+   ${debtRows.length ? `<div class="wrap"><table><tr><th>Iibiyaha</th><th class="n">Deynta</th><th>La bixinayo</th><th></th></tr>
+   ${debtRows.map(x=>`<tr><td>${x.s?esc(x.s.name):'<span class="muted">Iibiye lama cayimin</span>'}</td><td class="n"><span class="tag debt">${money(x.b)}</span></td>
+     <td>${x.due?`${esc(x.due)} ${x.due<today()?'<span class="tag over">Waa dhaaftay</span>':""}`:'<span class="muted">—</span>'}</td>
+     <td class="right">${x.s?`<button class="btn sm" onclick="payDialog('${x.s.id}')">Bixi</button> <button class="btn sm sec" onclick="ledgerDialog('${x.s.id}')">Xisaabta</button>`:""}</td></tr>`).join("")}</table></div>`
+   : `<div class="empty">Deyn lagugu leeyahay ma jirto.</div>`}
   </div>
   <div class="card"><h2>⚠️ Alaab yaraatay (${low.length})</h2>
    ${low.length ? `<div class="wrap"><table><tr><th>Alaabta</th><th class="n">Hadhay</th><th class="n">Ugu yaraan</th></tr>
@@ -273,12 +301,19 @@ views.receive = () => {
   <form id="f">
    <div class="row">
     <label>Taariikhda<input type="date" name="date" value="${today()}" required></label>
-    <label>Iibiyaha (supplier)<select name="sid"><option value="">— aan la cayimin —</option>${db.suppliers.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select></label>
+    <label>Iibiyaha (supplier)<span style="display:flex;gap:6px"><select name="sid" style="flex:1"><option value="">— dooro iibiyaha —</option>${[...db.suppliers].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")}</select><button type="button" class="btn sec sm" id="newSup" title="Iibiye cusub">+</button></span></label>
     <label>Lambarka rasiidka<input name="ref" placeholder="ikhtiyaari"></label>
    </div>
    <div id="linesBox">${linesTable("receive")}</div>
-   <div class="row" style="margin-top:12px">
-    <label>Lacagta la bixiyay hadda<input type="number" step="any" min="0" name="paid" placeholder="Madhan = dhammaan waa la bixiyay"></label>
+   <h2 style="margin:16px 0 4px">Sidee ayaad u bixisay?</h2>
+   <div class="pay">
+    <label><input type="radio" name="pmode" value="credit"> Deyn – waxba lama bixin</label>
+    <label><input type="radio" name="pmode" value="part"> Qayb ayaan bixiyay</label>
+    <label><input type="radio" name="pmode" value="cash"> Lacag caddaan – dhammaan</label>
+   </div>
+   <div class="row">
+    <label id="paidBox" hidden>Inta aad bixisay<input type="number" step="any" min="0" name="paid"></label>
+    <label id="dueBox" hidden>Goorma ayaad bixinaysaa deynta? (ikhtiyaari)<input type="date" name="due"></label>
     <label>Qoraal<input name="note" placeholder="ikhtiyaari"></label>
    </div>
    <button class="btn">Kaydi soo-qaadashada</button>
@@ -286,6 +321,9 @@ views.receive = () => {
 };
 views.receive.after = () => {
   bindLines("receive");
+  const f = $("#f");
+  f.addEventListener("change", e => { if (e.target.name==="pmode"){ const m=e.target.value; $("#paidBox").hidden = m!=="part"; $("#dueBox").hidden = m==="cash"; } });
+  $("#newSup").onclick = () => supplierDialog(null, s => { const sel=f.querySelector("[name=sid]"); sel.add(new Option(s.name, s.id, true, true)); });
   $("#f").onsubmit = once(async e => {
     const fd = Object.fromEntries(new FormData(e.target));
     if (!dayOk(fd.date)) return toast("Taariikhda sax geli");
@@ -293,12 +331,16 @@ views.receive.after = () => {
     if (!good.length) return toast("Ku dar ugu yaraan hal alaab oo tirada leh");
     if (lines.some(l=>l.pid && num(l.qty)>0 && l.cost==="")) { if(!await ask("Alaab qaar qiimo ma laha (0). Sii wad?")) return; }
     const total = r2(good.reduce((a,l)=>a+l.qty*l.cost,0));
-    const paid = fd.paid==="" ? total : num(fd.paid);
-    if (paid>total+0.001) return toast("Lacagta la bixiyay kama badnaan karto wadarta");
-    const rec = {id:uid(),ts:Date.now(),date:fd.date,sid:fd.sid,ref:fd.ref,note:fd.note,lines:good,total,paid};
+    if (!fd.pmode) return toast("Dooro sida lacagta loo bixiyay: deyn, qayb, ama caddaan");
+    let paid = fd.pmode==="cash" ? total : fd.pmode==="credit" ? 0 : num(fd.paid);
+    if (fd.pmode==="part" && !(paid>0 && paid<total)) return toast("Qaybta la bixiyay waa inay ka yaraato wadarta (" + money(total) + ")");
+    paid = r2(paid);
+    if (paid < total && fd.due && fd.due < fd.date) return toast("Taariikhda bixinta kama horrayn karto taariikhda iibsiga");
+    if (paid < total && !fd.sid) return toast("Deyn waa in iibiyaha la doortaa – riix + si aad u darto iibiye cusub");
+    const rec = {id:uid(),ts:Date.now(),date:fd.date,sid:fd.sid,ref:fd.ref,note:fd.note,lines:good,total,paid, due: paid<total && dayOk(fd.due) ? fd.due : ""};
     db.receipts.push(rec);
     if (!await put("receipts", rec)) { db.receipts.pop(); return; }
-    lines=[]; toast("✔ Waa la kaydiyay"); go("dash");
+    lines=[]; toast(paid<total ? "✔ Waa la kaydiyay – deyn: " + money(total-paid) : "✔ Waa la kaydiyay"); go("dash");
     for (const l of good){ const p=P(l.pid); if (p && p.lastCost!==l.cost){ p.lastCost=l.cost; await put("products", p); } }
   });
 };
@@ -366,7 +408,7 @@ function productDialog(id, cb){
   <label>Qiimaha iibka<input type="number" step="any" min="0" name="price" value="${esc(p.price)}"></label>
   <label>Digniin marka uu ka yaraado<input type="number" step="any" min="0" name="min" value="${esc(p.min)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   $("#pf").onsubmit = once(async e => {
     const fd = Object.fromEntries(new FormData(e.target)); fd.name = fd.name.trim();
     if (db.products.some(x=>x.id!==id && x.name.toLowerCase()===fd.name.toLowerCase())) return toast("Alaab magacaas leh horay ayay u jirtaa");
@@ -391,7 +433,7 @@ function adjustDialog(pid){
   <form id="af"><div class="row"><label>Tirada dhabta ah<input type="number" step="any" name="real" required value="${r2(s.q)}"></label>
   <label>Sababta<input name="why" placeholder="tusaale: jabay, dhacay, tirin"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   $("#af").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); const d=num(fd.real)-s.q;
     if (Math.abs(d)<1e-9){ dlg.close(); return; }
     const a={id:uid(),ts:Date.now(),date:today(),pid,qty:d,why:fd.why}; db.adjust.push(a); if(!await put("adjust",a)){db.adjust.pop();return;} dlg.close(); toast("✔ Kaydka waa la hagaajiyay"); render(); });
@@ -402,35 +444,55 @@ views.suppliers = () => `<div class="card"><h2>🚚 Iibiyeyaasha (Suppliers)</h2
   ${db.suppliers.length?`<div class="wrap"><table><tr><th>Magaca</th><th>Telefoonka</th><th class="n">Wadarta la soo iibsaday</th><th class="n">Deynta</th><th></th></tr>
   ${db.suppliers.map(s=>{const b=supplierBalance(s.id);const t=db.receipts.filter(r=>r.sid===s.id).reduce((a,r)=>a+r.total,0);
    return `<tr><td>${esc(s.name)}</td><td>${esc(s.phone||"")}</td><td class="n">${money(t)}</td><td class="n">${b>0?`<span class="tag debt">${money(b)}</span>`:money(b)}</td>
-   <td class="right">${b>0?`<button class="btn sm" onclick="payDialog('${s.id}')">Bixi</button> `:""}<button class="btn sm sec" onclick="supplierDialog('${s.id}')">Wax ka beddel</button> <button class="btn sm del" onclick="delSupplier('${s.id}')">Tirtir</button></td></tr>`}).join("")}</table></div>`
+   <td class="right">${b>0?`<button class="btn sm" onclick="payDialog('${s.id}')">Bixi</button> `:""}<button class="btn sm sec" onclick="ledgerDialog('${s.id}')">Xisaabta</button> <button class="btn sm sec" onclick="supplierDialog('${s.id}')">Wax ka beddel</button> <button class="btn sm del" onclick="delSupplier('${s.id}')">Tirtir</button></td></tr>`}).join("")}</table></div>`
   :`<div class="empty">Weli iibiye lama diiwaangelin.</div>`}</div>`;
 
-function supplierDialog(id){
+function supplierDialog(id, cb){
   const s = id ? S(id) : {name:"",phone:"",note:""};
   $("#dlgBody").innerHTML = `<h2>${id?"Wax ka beddel iibiyaha":"Iibiye cusub"}</h2>
   <form id="sf"><div class="row"><label>Magaca *<input name="name" required value="${esc(s.name)}"></label><label>Telefoonka<input name="phone" value="${esc(s.phone)}"></label></div>
   <div class="row"><label>Qoraal<input name="note" value="${esc(s.note)}"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   $("#sf").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); fd.name=fd.name.trim(); if(!fd.name) return toast("Magaca geli");
     const o = id ? {...S(id), ...fd} : {id:uid(), ...fd}; if(!await put("suppliers",o)) return;
     const i = db.suppliers.findIndex(x=>x.id===o.id); if (i<0) db.suppliers.push(o); else db.suppliers[i] = o;
-    dlg.close(); toast("✔ Waa la kaydiyay"); render(); });
+    dlg.close(); toast("✔ Waa la kaydiyay"); if (cb) cb(o); else render(); });
 }
 async function delSupplier(id){
   if (db.receipts.some(r=>r.sid===id) || db.payments.some(p=>p.sid===id)) return tell("Iibiyahan lama tirtiri karo sababtoo ah wuxuu ku jiraa diiwaanno hore.");
   if (!await ask("Ma hubtaa inaad tirtirto iibiyahan?")) return;
   if (!await del("suppliers", id)) return; db.suppliers = db.suppliers.filter(s=>s.id!==id); render();
 }
+function ledgerDialog(sid){
+  const s = S(sid), rows = [];
+  db.receipts.filter(r=>r.sid===sid).forEach(r=>{
+    rows.push({d:r.date,ts:r.ts,what:"Alaab: "+r.lines.map(l=>`${P(l.pid)?.name||"?"} ×${qty(l.qty)}`).join(", ")+(r.ref?` (rasiid ${r.ref})`:""),plus:r.total,minus:0});
+    if (num(r.paid)>0) rows.push({d:r.date,ts:r.ts+1,what:"Lacag la bixiyay markii alaabta la qaatay",plus:0,minus:num(r.paid)});
+  });
+  db.payments.filter(p=>p.sid===sid).forEach(p=>rows.push({d:p.date,ts:p.ts,what:"Bixinta deynta"+(p.note?` – ${p.note}`:""),plus:0,minus:num(p.amount)}));
+  rows.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.ts-b.ts);
+  let bal = 0; rows.forEach(x=>{ bal = r2(bal + x.plus - x.minus); x.bal = bal; });
+  const open = debtsOf(sid);
+  $("#dlgBody").innerHTML = `<h2>Xisaabta: ${esc(s.name)}</h2>
+  <p>Deynta hadda: <b style="color:${bal>0?'var(--amber)':'inherit'}">${money(bal)}</b>${s.phone?` · Tel: ${esc(s.phone)}`:""}</p>
+  ${open.length?`<p class="muted" style="margin:0 0 6px">Deymaha aan weli la bixin:</p><ul style="margin:0 0 12px;padding-left:18px">${open.map(o=>`<li>${esc(o.r.date)}: ${money(o.left)}${o.r.due?` – la bixinayo ${esc(o.r.due)} ${o.r.due<today()?'<span class="tag over">Waa dhaaftay</span>':""}`:""}</li>`).join("")}</ul>`:""}
+  ${rows.length?`<div class="wrap" style="max-height:50vh;overflow:auto"><table><tr><th>Taariikh</th><th>Faahfaahin</th><th class="n">Deyn +</th><th class="n">Bixin −</th><th class="n">Haraaga</th></tr>
+  ${rows.map(x=>`<tr><td>${esc(x.d)}</td><td>${esc(x.what)}</td><td class="n">${x.plus?money(x.plus):""}</td><td class="n">${x.minus?money(x.minus):""}</td><td class="n"><b>${money(x.bal)}</b></td></tr>`).join("")}</table></div>`
+  :`<div class="empty">Wax diiwaan ah ma jiraan.</div>`}
+  <div class="toolbar" style="margin-top:12px">${bal>0?`<button class="btn" onclick="payDialog('${sid}')">Bixi deyn</button>`:""}<button type="button" class="btn sec" onclick="dlg.close()">Xir</button></div>`;
+  if (!dlg.open) dlg.showModal();
+}
 function payDialog(sid){
   const b = supplierBalance(sid);
   $("#dlgBody").innerHTML = `<h2>Bixi deynta: ${esc(S(sid).name)}</h2><p class="muted">Deynta hadda: <b>${money(b)}</b></p>
   <form id="yf"><div class="row"><label>Lacagta<input type="number" step="any" min="0.01" name="amount" required value="${b}"></label><label>Taariikhda<input type="date" name="date" value="${today()}"></label></div>
+  <div class="row"><label>Qoraal<input name="note" placeholder="tusaale: EVC, Zaad, caddaan"></label></div>
   <div class="toolbar"><button class="btn">Kaydi</button><button type="button" class="btn sec" onclick="dlg.close()">Jooji</button></div></form>`;
-  dlg.showModal();
+  if (!dlg.open) dlg.showModal();
   $("#yf").onsubmit = once(async e => { const fd=Object.fromEntries(new FormData(e.target)); if (!dayOk(fd.date)) return toast("Taariikhda sax geli");
     if (num(fd.amount)>b+0.001) return toast("Lacagtu way ka badan tahay deynta");
-    const y={id:uid(),ts:Date.now(),date:fd.date,sid,amount:num(fd.amount)}; db.payments.push(y); if(!await put("payments",y)){db.payments.pop();return;} dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); });
+    const y={id:uid(),ts:Date.now(),date:fd.date,sid,amount:r2(num(fd.amount)),note:fd.note||""}; db.payments.push(y); if(!await put("payments",y)){db.payments.pop();return;} dlg.close(); toast("✔ Lacag-bixinta waa la kaydiyay"); render(); });
 }
 
 let histFrom = "", histTo = "", histType = "all";
@@ -438,7 +500,7 @@ views.history = () => {
   const items = [];
   db.receipts.forEach(r=>items.push({t:"r",d:r.date,ts:r.ts,id:r.id,who:S(r.sid)?.name||"—",what:r.lines.map(l=>`${P(l.pid)?.name} ×${qty(l.qty)}`).join(", "),amt:r.total}));
   db.sales.forEach(s=>items.push({t:"s",d:s.date,ts:s.ts,id:s.id,who:s.cust||"—",what:s.lines.map(l=>`${P(l.pid)?.name} ×${qty(l.qty)}`).join(", "),amt:s.total}));
-  db.payments.forEach(p=>items.push({t:"p",d:p.date,ts:p.ts,id:p.id,who:S(p.sid)?.name||"—",what:"Bixinta deynta",amt:p.amount}));
+  db.payments.forEach(p=>items.push({t:"p",d:p.date,ts:p.ts,id:p.id,who:S(p.sid)?.name||"—",what:"Bixinta deynta"+(p.note?" – "+p.note:""),amt:p.amount}));
   db.adjust.forEach(a=>items.push({t:"a",d:a.date,ts:a.ts,id:a.id,who:"—",what:`${P(a.pid)?.name} ${a.qty>0?"+":""}${qty(a.qty)} (${a.why||"hagaajin"})`,amt:null}));
   const L={r:"Soo-qaadasho",s:"Iib",p:"Lacag-bixin",a:"Hagaajin"};
   const f = items.filter(x=>(histType==="all"||x.t===histType)&&(!histFrom||x.d>=histFrom)&&(!histTo||x.d<=histTo)).sort((a,b)=>b.d.localeCompare(a.d)||b.ts-a.ts);
