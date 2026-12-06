@@ -41,22 +41,24 @@ svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .sq{width:48px;height:48px;padding:0;border-radius:12px;background:rgba(255,255,255,.12);color:#fff}
 .cmeta{opacity:.85;font-size:16px;margin-top:2px}
 .top.cust{padding:20px 0 96px}
-.side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:22px;max-width:680px}
-.side .sc{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;text-align:left;padding:14px 18px 14px;border-radius:16px;min-height:0;
-  background:rgba(255,255,255,.1);color:#fff;border:1.5px solid rgba(255,255,255,.22);font-weight:500}
-.side .sc:hover{background:rgba(255,255,255,.17)}
-.sc .st{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700;padding-right:26px}
-.sc .st::before{content:'';width:11px;height:11px;border-radius:50%;background:var(--dot);flex:none}
-.sc .sv{font-size:clamp(22px,4vw,30px);font-weight:800;line-height:1.2;margin-top:4px}
-.sc .ss{font-size:13.5px;opacity:.8}
-.sc.in{--c:light-dark(#134e5e,#7cc4d4);--dot:#5fc3d6}.sc.out{--c:light-dark(#4b2a66,#d2b3ec);--dot:#c99be9}
-.side .sc.on{background:var(--paper);color:var(--ink);border-color:var(--paper);box-shadow:0 6px 18px rgba(0,0,0,.18)}
-.sc.on .st{color:var(--c)}.sc.on .sv{color:var(--red)}.sc.on .ss{color:var(--mut);opacity:1}.sc.on .st::before{background:var(--c)}
-.sc.on::after{content:'✓';position:absolute;top:12px;right:12px;width:24px;height:24px;border-radius:50%;background:var(--c);color:var(--paper);display:grid;place-items:center;font-size:14px;font-weight:800}
+.hback{display:inline-flex;align-items:center;gap:4px;min-height:40px;padding:6px 14px 6px 8px;margin:0 0 14px;border-radius:999px;background:rgba(255,255,255,.14);color:#fff;font-weight:600;font-size:15px}
+body.home{--teal:light-dark(#26343b,#151d21)}
+/* home: two separate books, each in its own colour */
+.books{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:-84px;position:relative;margin-bottom:40px}
+.book{--c:#134e5e;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:0;text-align:left;padding:26px 28px;border-radius:22px;min-height:0;
+  background:var(--c);color:#fff;font-weight:500;box-shadow:0 2px 4px rgba(0,0,0,.08),0 12px 28px rgba(16,30,40,.18)}
+.book.out{--c:#4b2a66}
+.book:hover{filter:brightness(1.08)}
+.book .bk{font-size:13px;letter-spacing:.14em;font-weight:600;opacity:.75}
+.book .bt{font-size:clamp(24px,3vw,30px);font-weight:800;line-height:1.15;margin-top:4px}
+.book .bd{font-size:15px;opacity:.85;margin-top:4px}
+.book .bv{font-size:clamp(38px,5vw,52px);font-weight:800;line-height:1.1;margin-top:22px}
+.book .bn{font-size:15px;opacity:.85}
+.book .bgo{margin-top:20px;display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border-radius:999px;padding:8px 16px;font-weight:700;font-size:15px}
 /* the 'debt on us' book wears plum so it never looks like the customer book */
 body.out{--teal:light-dark(#4b2a66,#3a2150);--tealT:light-dark(#4b2a66,#d2b3ec);--ava:light-dark(#efe6f6,#3a2a4a)}
 /* summary cards */
-.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
+.kp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:-84px;position:relative}
 .k{background:var(--paper);border-radius:16px;padding:20px 22px;box-shadow:0 1px 2px rgba(0,0,0,.05),0 6px 18px rgba(16,40,48,.07);border:2px solid transparent}
 .k .l{font-size:15px;color:var(--mut);font-weight:500}
 .k .v{font-size:clamp(26px,3.2vw,40px);font-weight:800;line-height:1.15;margin:6px 0 4px}
@@ -134,9 +136,9 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#111;color:#fff;padding:11px 18px;border-radius:12px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;max-width:90vw}
 .toast.on{opacity:1}
 @media(prefers-reduced-motion:reduce){.toast{transition:none}}
-@media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.kp .late{grid-column:1/-1}}
+@media(max-width:900px){.kp{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}}
 @media(max-width:700px){
-  .side{gap:10px}.side .sc{padding:12px 12px}.sc .st{font-size:13.5px;gap:6px;padding-right:22px}.sc.on::after{top:10px;right:9px;width:20px;height:20px;font-size:12px}
+  .books{grid-template-columns:1fr;gap:14px}.book{padding:22px 22px}.book .bv{margin-top:14px}
   .top{padding:24px 0 96px}.hd{align-items:flex-start}
   .kp{margin-top:-80px}.k{padding:14px 16px}.k .l{font-size:13px}.k .s{font-size:12.5px}
   .c-lp,.c-d,.c-p{display:none}.mob{display:block;margin-top:4px}
@@ -152,10 +154,9 @@ h2.ht{font-size:20px;margin:26px 0 4px}
 <body>
 <header class="top" id="top">
   <div class="wrap hd" id="lHead">
-    <div><div class="eyebrow" id="eyebrow">DEYNTA MACAAMIISHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
+    <div><button class="hback" id="homeBtn" hidden><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>Labada buug</button><div class="eyebrow" id="eyebrow">DEYNTA MACAAMIISHA</div><h1 id="shopTitle">Cakaara Store</h1></div>
     <div class="hmeta"><span id="hInfo"></span><span class="pill" id="sync">…</span></div>
   </div>
-  <div class="wrap" id="sideW"><div class="side" id="side"><button data-s="in" class="sc in on" aria-pressed="true"><span class="st">Deynta macaamiisha</span><span class="sv num" id="sIn">$0.00</span><span class="ss" id="sInN">Lagu leeyahay</span></button><button data-s="out" class="sc out" aria-pressed="false"><span class="st">Deynta nagu qoran</span><span class="sv num" id="sOut">$0.00</span><span class="ss" id="sOutN">Aan ku leenahay</span></button></div></div>
   <div class="wrap cwrap" id="cHead" hidden>
     <div class="cbar">
       <button class="sq" id="back" aria-label="Ku noqo liiska"><svg class="i" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg></button>
@@ -166,9 +167,15 @@ h2.ht{font-size:20px;margin:26px 0 4px}
   </div>
 </header>
 
+<section id="vHome" class="wrap" hidden>
+  <div class="books" id="side">
+    <button data-s="in" class="book in"><span class="bk">BUUGGA 1</span><span class="bt">Deynta macaamiisha</span><span class="bd">Lacagta macaamiishu dukaanka ku leeyihiin</span><span class="bv num" id="sIn">$0.00</span><span class="bn" id="sInN"></span><span class="bgo">Fur buugga →</span></button>
+    <button data-s="out" class="book out"><span class="bk">BUUGGA 2</span><span class="bt">Deynta nagu qoran</span><span class="bd">Lacagta dukaanku dadka kale ku leeyahay</span><span class="bv num" id="sOut">$0.00</span><span class="bn" id="sOutN"></span><span class="bgo">Fur buugga →</span></button>
+  </div>
+</section>
 <section id="vList" class="wrap">
   <div class="kp">
-    <div class="k due" hidden><div class="l" id="kDueL">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
+    <div class="k due"><div class="l" id="kDueL">Haraaga lagu leeyahay</div><div class="v num" id="total">$0.00</div><div class="s" id="kDueS"></div></div>
     <div class="k"><div class="l">Wadarta deynta</div><div class="v num" id="tOwed">$0.00</div><div class="s" id="kOwedS">Wixii la qaatay oo dhan</div></div>
     <div class="k paid"><div class="l" id="kPaidL">La bixiyay</div><div class="v num" id="tPaid">$0.00</div><div class="s" id="kPaidS"></div></div>
     <div class="k late"><div class="l">Dib u dhacay (30+ maalin)</div><div class="v" id="kLateN">0 macmiil</div><div class="s" id="kLateS"></div></div>
@@ -282,8 +289,8 @@ const daysSince=d=>Math.round((new Date(today()+'T00:00:00')-new Date(d+'T00:00:
 
 let server={},outbox=[],set={cur:'$',shop:''};
 let MODE='start',DB=null,UID=null,loaded=false,flushing=false,netErr=null;
-let view={cid:null,f:'owe',q:'',side:'in'};
-try{if(sessionStorage.getItem('deymo-side')==='out')view.side='out';}catch(e){}
+let view={cid:null,f:'owe',q:'',side:null};
+try{const v=sessionStorage.getItem('deymo-side');if(v==='in'||v==='out')view.side=v;}catch(e){}
 const sideOf=d=>d&&d.kind==='sup'?'out':'in';
 const LB={
  in:{due:'Haraaga lagu leeyahay',dueS:n=>n+' macmiil oo deyn leh',owedS:'Wixii la qaatay oo dhan',paid:'La bixiyay',paidS:p=>p+'% deynta waa la soo celiyay',one:'macmiil',lateS:m=>m+' ayay ku leeyihiin',nw:'Macmiil cusub',col:'Macmiil',
@@ -393,13 +400,17 @@ function lastPayCell(c){
   return c.s.late?`<span class="tag amb">Weli wax ma bixin · ${c.s.since}m</span>`:'Weli wax ma bixin';
 }
 function render(){
+  $('shopTitle').textContent=shopName();
+  document.body.classList.toggle('out',view.side==='out');document.body.classList.toggle('home',!view.side);
+  if(!view.side){
+    let n=0;for(const [sd,v,c,w] of [['in','sIn','sInN','macmiil'],['out','sOut','sOutN','cid']]){const a=customers(sd),o=a.filter(x=>x.s.bal>0);n+=a.length;$(v).textContent=money(o.reduce((t,x)=>t+x.s.bal,0));$(c).textContent=o.length+' '+w+(sd==='in'?' oo deyn leh':' oo aan deyn ku leenahay');}
+    $('eyebrow').textContent='BUUGGA DEYMAHA';$('hInfo').textContent=fmtDate(today());return status();
+  }
   const all=customers();
   const sum=(l,k)=>r2(l.reduce((a,c)=>a+c.s[k],0));
   const owing=all.filter(c=>c.s.bal>0),late=all.filter(c=>c.s.late);
   const tOwed=sum(all,'owed'),tPaid=sum(all,'paid');
-  const L=lb();document.body.classList.toggle('out',view.side==='out');$('eyebrow').textContent=view.side==='out'?'DEYNTA NAGU QORAN':'DEYNTA MACAAMIISHA';$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
-  document.querySelectorAll('#side button').forEach(b=>{const on=b.dataset.s===view.side;b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);});
-  for(const [sd,v,n,w] of [['in','sIn','sInN','macmiil'],['out','sOut','sOutN','cid']]){const o=customers(sd).filter(c=>c.s.bal>0);$(v).textContent=money(o.reduce((a,c)=>a+c.s.bal,0));$(n).textContent=o.length+' '+w+(sd==='in'?' · lagu leeyahay':' · aan ku leenahay');}
+  const L=lb();$('eyebrow').textContent=view.side==='out'?'DEYNTA NAGU QORAN':'DEYNTA MACAAMIISHA';$('kDueL').textContent=L.due;$('kOwedS').textContent=L.owedS;$('kPaidL').textContent=L.paid;$('newL').textContent=L.nw;
   $('total').textContent=money(sum(owing,'bal'));$('kDueS').textContent=L.dueS(owing.length);
   $('tOwed').textContent=money(tOwed);
   $('tPaid').textContent=money(tPaid);$('kPaidS').textContent=L.paidS(tOwed?Math.round(tPaid/tOwed*100):0);
@@ -450,8 +461,8 @@ function setMode(m){
   $('saveE').className=m==='debt'?'red':'grn';updItems();
 }
 function show(){
-  const c=!!view.cid;
-  $('vList').hidden=c;$('vCust').hidden=!c;$('lHead').hidden=c;$('sideW').hidden=c;$('cHead').hidden=!c;$('top').classList.toggle('cust',c);
+  const c=!!view.cid,h=!view.side&&!c;
+  $('vHome').hidden=!h;$('vList').hidden=c||h;$('homeBtn').hidden=h;$('vCust').hidden=!c;$('lHead').hidden=c;$('cHead').hidden=!c;$('top').classList.toggle('cust',c);
   if(c){$('eAmt').value='';$('eNote').value='';$('eDate').value=today();resetItems();setMode('debt');}
   render();window.scrollTo(0,0);
 }
@@ -459,7 +470,9 @@ function show(){
 /* ---- events ---- */
 $('q').oninput=e=>{view.q=e.target.value;render();};
 $('chips').onclick=e=>{const b=e.target.closest('[data-f]');if(!b)return;view.f=b.dataset.f;document.querySelectorAll('#chips button').forEach(x=>x.classList.toggle('on',x===b));render();};
-$('side').onclick=e=>{const b=e.target.closest('[data-s]');if(!b||b.dataset.s===view.side)return;view.side=b.dataset.s;try{sessionStorage.setItem('deymo-side',view.side);}catch(e){}render();};
+const goBook=s=>{view.side=s;view.q='';$('q').value='';view.f='owe';document.querySelectorAll('#chips button').forEach(x=>x.classList.toggle('on',x.dataset.f==='owe'));try{s?sessionStorage.setItem('deymo-side',s):sessionStorage.removeItem('deymo-side');}catch(e){}show();};
+$('side').onclick=e=>{const b=e.target.closest('[data-s]');if(b)goBook(b.dataset.s);};
+$('homeBtn').onclick=()=>goBook(null);
 $('list').onclick=e=>{const b=e.target.closest('[data-c]');if(b){view.cid=b.dataset.c;show();}};
 $('list').onkeydown=e=>{const b=e.target.closest('[data-c]');if(b&&e.key==='Enter'){view.cid=b.dataset.c;show();}};
 $('back').onclick=()=>{view.cid=null;show();};
@@ -765,7 +778,7 @@ $('invPick').onchange=drawInvoice;
 $('invClose').onclick=()=>$('mInv').classList.remove('on');
 $('invSave').onclick=()=>{if(invBlob)download(invName,invBlob);};
 
-render();
+show();
 init();
 }
 </script>
