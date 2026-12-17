@@ -68,6 +68,4 @@ What's in `studio/`:
 - `build.mjs` copies the effect code and styles out of `index.html` and writes one composition per effect to `compositions/`, plus `index.html`, which plays them in order.
 - `vendor/gsap.min.js` is a local copy, so rendering doesn't need a CDN.
 
-`hyperframes/` is the HyperFrames source as a git submodule, for reference only. The build doesn't use it: `npm install` gets the CLI from npm. To fetch it, run `git submodule update --init`.
-
 The HyperFrames CLI sends usage telemetry by default. To turn it off, set `HYPERFRAMES_NO_TELEMETRY=1`.
