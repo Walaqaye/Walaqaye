@@ -400,3 +400,28 @@ build(s,o){
 ];
 
 window.FX = FX; window.fxDiv = div;
+// Your own clip (npm run clip): pre-extracted frames stand in for the <video>
+// the viewer uses. at(t) puts the frame for effect time t on a canvas that
+// drawVideoCover() reads like a video, so the same effect code runs unchanged.
+window.fxClip = (() => {
+  const m = window.FX_CLIP;
+  if (!m) return null;
+  const c = document.createElement("canvas");
+  c.width = c.videoWidth = m.width;
+  c.height = c.videoHeight = m.height;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  const imgs = m.frames.map((src) => Object.assign(new Image(), { src }));
+  const ready = Promise.all(imgs.map((i) => (i.complete && i.naturalWidth ? null : new Promise((ok, no) => {
+    i.onload = ok;
+    i.onerror = () => no(new Error("clip frame failed to load: " + i.src));
+  }))));
+  let shown = -1;
+  userVideo = c;
+  return {
+    ready,
+    at(t) {
+      const k = Math.floor(t * m.fps + 1e-6) % imgs.length;
+      if (k !== shown) { x.drawImage(imgs[k], 0, 0); shown = k; }
+    },
+  };
+})();

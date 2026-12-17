@@ -1,6 +1,6 @@
 // Generates the HyperFrames project from ../index.html, so the browser viewer
 // stays the single source of the 18 effects. Run: node studio/build.mjs
-import { readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,7 +24,34 @@ const css = [
 // JS: everything before the viewer runtime (utils, footage, the FX list).
 const js =
   lines.slice(at(/^<script>/) + 1, at(/----- runtime -----/)).join("\n") +
-  "\nwindow.FX = FX; window.fxDiv = div;\n";
+  `
+window.FX = FX; window.fxDiv = div;
+// Your own clip (npm run clip): pre-extracted frames stand in for the <video>
+// the viewer uses. at(t) puts the frame for effect time t on a canvas that
+// drawVideoCover() reads like a video, so the same effect code runs unchanged.
+window.fxClip = (() => {
+  const m = window.FX_CLIP;
+  if (!m) return null;
+  const c = document.createElement("canvas");
+  c.width = c.videoWidth = m.width;
+  c.height = c.videoHeight = m.height;
+  const x = c.getContext("2d", { willReadFrequently: true });
+  const imgs = m.frames.map((src) => Object.assign(new Image(), { src }));
+  const ready = Promise.all(imgs.map((i) => (i.complete && i.naturalWidth ? null : new Promise((ok, no) => {
+    i.onload = ok;
+    i.onerror = () => no(new Error("clip frame failed to load: " + i.src));
+  }))));
+  let shown = -1;
+  userVideo = c;
+  return {
+    ready,
+    at(t) {
+      const k = Math.floor(t * m.fps + 1e-6) % imgs.length;
+      if (k !== shown) { x.drawImage(imgs[k], 0, 0); shown = k; }
+    },
+  };
+})();
+`;
 const jsOut = js.replaceAll("Anton, Impact,", "Anton,");
 
 const W = 360, SCALE = 3, FPS = 30;
@@ -51,18 +78,23 @@ for (const f of fx) {
     <div class="fx-host"></div>
     <script>
       (() => {
+      const build = () => {
         const host = document.querySelector('[data-composition-id="${f.id}"] .fx-host');
         const stage = fxDiv(host, "stage");
         stage.style.transform = "scale(${SCALE})";
         const upd = FX[${f.i}].build(stage, { res: ${SCALE} });
+        const draw = (t) => { if (window.fxClip) window.fxClip.at(t); upd(t); };
         // Effects loop on t % dur; stop one frame short so the last frame isn't frame 0 again.
         const end = ${f.dur} - 1 / ${FPS};
         const clock = { t: 0 };
         const tl = gsap.timeline({ paused: true });
-        tl.to(clock, { t: end, duration: end, ease: "none", onUpdate: () => upd(clock.t) }, 0);
+        tl.to(clock, { t: end, duration: end, ease: "none", onUpdate: () => draw(clock.t) }, 0);
         tl.set({}, {}, ${f.dur});
-        upd(0);
+        draw(0);
         window.__timelines["${f.id}"] = tl;
+      };
+      // With your own clip, register the timeline only once its frames have loaded.
+      window.fxClip ? window.fxClip.ready.then(build) : build();
       })();
     </script>
   </div>
@@ -70,6 +102,11 @@ for (const f of fx) {
 `,
   );
 }
+
+// Inline the clip manifest, if there is one, so the page needs no fetch.
+const clipManifest = join(here, "clip", "manifest.json");
+const clip = existsSync(clipManifest) ? readFileSync(clipManifest, "utf8").trim() : null;
+const clipScript = clip ? `\n    <script>window.FX_CLIP = ${clip};</script>` : "";
 
 let start = 0;
 const hosts = fx
@@ -98,7 +135,7 @@ writeFileSync(
       #root, .fx-host { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
       [data-composition-id^="fx-"] { position: absolute; inset: 0; }
     </style>
-    <script src="vendor/gsap.min.js"></script>
+    <script src="vendor/gsap.min.js"></script>${clipScript}
     <script src="effects.js"></script>
   </head>
   <body>
@@ -114,4 +151,4 @@ ${hosts}
 </html>
 `,
 );
-console.log(`wrote ${fx.length} compositions, ${start}s total`);
+console.log(`wrote ${fx.length} compositions, ${start}s total, ${clip ? "with your clip" : "drawn footage"}`);

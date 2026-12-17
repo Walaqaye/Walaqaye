@@ -4,18 +4,23 @@
     <div class="fx-host"></div>
     <script>
       (() => {
+      const build = () => {
         const host = document.querySelector('[data-composition-id="fx-17"] .fx-host');
         const stage = fxDiv(host, "stage");
         stage.style.transform = "scale(3)";
         const upd = FX[16].build(stage, { res: 3 });
+        const draw = (t) => { if (window.fxClip) window.fxClip.at(t); upd(t); };
         // Effects loop on t % dur; stop one frame short so the last frame isn't frame 0 again.
         const end = 7 - 1 / 30;
         const clock = { t: 0 };
         const tl = gsap.timeline({ paused: true });
-        tl.to(clock, { t: end, duration: end, ease: "none", onUpdate: () => upd(clock.t) }, 0);
+        tl.to(clock, { t: end, duration: end, ease: "none", onUpdate: () => draw(clock.t) }, 0);
         tl.set({}, {}, 7);
-        upd(0);
+        draw(0);
         window.__timelines["fx-17"] = tl;
+      };
+      // With your own clip, register the timeline only once its frames have loaded.
+      window.fxClip ? window.fxClip.ready.then(build) : build();
       })();
     </script>
   </div>
