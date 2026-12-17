@@ -37,3 +37,26 @@ Limits:
 ## Ready-made videos
 
 `videos/` has all 18 effects as MP4 files: 1080×1920 (9:16), 30 fps, one seamless loop each. Import them into any free editor, such as CapCut, InShot or VN.
+
+## Render with HyperFrames
+
+`studio/` is a [HyperFrames](https://github.com/heygen-com/hyperframes) project that renders the effects to MP4 frame by frame, deterministically, with no screen recording. It's generated from `index.html`, so the browser viewer stays the only place an effect is written.
+
+You need Node.js 22.19+ and FFmpeg. Then:
+
+```bash
+npm install
+npm run render                                              # all 18 back to back, 110 s
+npm run render -- -c compositions/04-snap-zoom.html         # one effect
+npm run preview                                             # live preview in the browser
+```
+
+Videos go to `studio/renders/` at 1080×1920, 30 fps. After you change an effect in `index.html`, the next `render`, `preview` or `lint` rebuilds `studio/` from it automatically.
+
+What's in `studio/`:
+- `build.mjs` copies the effect code and styles out of `index.html` and writes one composition per effect to `compositions/`, plus `index.html`, which plays them in order.
+- `vendor/gsap.min.js` is a local copy, so rendering doesn't need a CDN.
+
+`hyperframes/` is the HyperFrames source as a git submodule, for reference only. The build doesn't use it: `npm install` gets the CLI from npm. To fetch it, run `git submodule update --init`.
+
+The HyperFrames CLI sends usage telemetry by default. To turn it off, set `HYPERFRAMES_NO_TELEMETRY=1`.

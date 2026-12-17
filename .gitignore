@@ -1,0 +1,4 @@
+node_modules/
+studio/renders/
+.DS_Store
+studio/.hyperframes/

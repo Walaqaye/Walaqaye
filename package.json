@@ -1,0 +1,17 @@
+{
+  "name": "walaqaye",
+  "private": true,
+  "type": "module",
+  "description": "18 short-form video effects, with a HyperFrames project that renders them to MP4.",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "build": "node studio/build.mjs",
+    "lint": "npm run build && cd studio && hyperframes lint",
+    "preview": "npm run build && cd studio && hyperframes preview",
+    "render": "npm run build && cd studio && hyperframes render"
+  },
+  "devDependencies": {
+    "gsap": "3.15.0",
+    "hyperframes": "0.10.46"
+  }
+}

@@ -562,7 +562,7 @@ build(s,o){
   return t=>{const x=m.x,crack=E.out(P(t,1.1,1.55)),tb=t-1.7;
     if(t<1.7){SCN.talk(S.x,t)}
     const cp=E.back(P(t,2.3,2.7))*(1-P(t,4.6,5));cap.style.opacity=clamp(cp);cap.style.transform=`scale(${lerp(.6,1,cp)})`;
-    if(t<1.7){const sh=crack>0&&crack<1?(1-crack)*5:0;x.save();x.translate((Math.random()-.5)*sh,(Math.random()-.5)*sh);x.drawImage(S.c,0,0,W,H);
+    if(t<1.7){const sh=crack>0&&crack<1?(1-crack)*5:0;x.save();const jr=rng(Math.floor(t*60)+1);x.translate((jr()-.5)*sh,(jr()-.5)*sh);x.drawImage(S.c,0,0,W,H);
       if(crack>0){const L=700*crack;x.strokeStyle='rgba(255,255,255,.85)';x.lineWidth=1.4;x.shadowColor='rgba(0,0,0,.6)';x.shadowBlur=3;x.beginPath();
         for(let j=0;j<NA;j++){x.moveTo(ix,iy);for(let k=1;k<RR.length;k++){const[px,py]=V[k][j];if(RR[k]<=L)x.lineTo(px,py);else{const[qx,qy]=V[k-1][j],f=(L-RR[k-1])/(RR[k]-RR[k-1]);x.lineTo(lerp(qx,px,f),lerp(qy,py,f));break}}}
         for(let k=1;k<RR.length;k++)if(RR[k]<L*.6)for(let j=0;j<NA;j++){const a=V[k][j],b=V[k][(j+1)%NA];x.moveTo(a[0],a[1]);x.lineTo(b[0],b[1])}
